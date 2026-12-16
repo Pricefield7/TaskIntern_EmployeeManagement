@@ -96,6 +96,11 @@ export default function App() {
   const [showEmployeeForm, setShowEmployeeForm] = useState(false);
   const [employeeSaving, setEmployeeSaving] = useState(false);
   const [employeeForm, setEmployeeForm] = useState({ full_name: '', email: '', temporary_password: '', role: 'employee', department: '', designation: '' });
+  const [leaveTypes, setLeaveTypes] = useState([]);
+  const [leaveRequests, setLeaveRequests] = useState([]);
+  const [showLeaveForm, setShowLeaveForm] = useState(false);
+  const [leaveSaving, setLeaveSaving] = useState(false);
+  const [leaveForm, setLeaveForm] = useState({ leave_type_id: '', start_date: '', end_date: '', reason: '' });
 
   const notify = (message) => { setToast(message); window.setTimeout(() => setToast(''), 2600); };
   useEffect(() => {
@@ -133,6 +138,32 @@ export default function App() {
   };
   const filteredPeople = useMemo(() => employees.map(e => ({ id:e.id, name:e.full_name, email:e.email, role:e.designation || e.role, team:e.department || 'Unassigned', status:e.is_active?'Active':'Inactive', initials:e.full_name.split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase(), color:'mint' })), [employees]);
   const visibleNav = nav.filter(item => item.label !== 'People' || canViewPeople);
+  const canReviewRequests = ['manager', 'hr', 'company_admin'].includes(currentUser?.role);
+  const loadLeave = async () => {
+    const [types, mine, queue] = await Promise.all([
+      apiRequest('/leave-types'), apiRequest('/leave-requests/me'),
+      canReviewRequests ? apiRequest('/leave-requests') : Promise.resolve([])
+    ]);
+    setLeaveTypes(types);
+    const byId = new Map(); [...mine, ...queue].forEach(item => byId.set(item.id, item));
+    setLeaveRequests([...byId.values()].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)));
+  };
+  useEffect(() => { if (currentUser && active === 'Time off') loadLeave().catch(err => notify(err.message)); }, [currentUser, active]);
+  const submitLeave = async event => {
+    event.preventDefault(); setLeaveSaving(true);
+    try { await apiRequest('/leave-requests',{method:'POST',body:JSON.stringify({...leaveForm,leave_type_id:Number(leaveForm.leave_type_id)})});
+      setShowLeaveForm(false); setLeaveForm({leave_type_id:'',start_date:'',end_date:'',reason:''});
+      await loadLeave(); notify('Leave request submitted');
+    } catch(err) { notify(err.message); } finally { setLeaveSaving(false); }
+  };
+  const decideLeave = async (id, decision) => {
+    try { await apiRequest('/leave-requests/'+id+'/decision',{method:'POST',body:JSON.stringify({status:decision})}); await loadLeave(); notify('Leave request '+decision); }
+    catch(err) { notify(err.message); }
+  };
+  const cancelLeave = async id => {
+    try { await apiRequest('/leave-requests/'+id+'/cancel',{method:'POST'}); await loadLeave(); notify('Leave request cancelled'); }
+    catch(err) { notify(err.message); }
+  };
 
   const sidebar = <aside className={`sidebar ${mobileOpen ? 'open' : ''}`}>
     <div className="brand"><div className="brand-mark"><Waves size={21}/></div><span>peopleflow</span><button className="mobile-close" onClick={() => setMobileOpen(false)}><X size={18}/></button></div>
@@ -204,7 +235,19 @@ export default function App() {
     <section className="panel"><SectionTitle title="Daily records" subtitle="Attendance records for your team" action={<div className="capsule-group"><Capsule active>Today</Capsule><Capsule>Yesterday</Capsule><Capsule>This week</Capsule></div>}/><div className="table-wrap"><table><thead><tr><th>EMPLOYEE</th><th>CHECK IN</th><th>CHECK OUT</th><th>WORK HOURS</th><th>STATUS</th></tr></thead><tbody>{people.map((p,i)=><tr key={p.name}><td><div className="person-cell"><Avatar initials={p.initials} color={p.color}/><div><strong>{p.name}</strong><small>{p.team}</small></div></div></td><td>{i===2?'—':'09:0'+i+' AM'}</td><td>{i===2?'—':i===0?'05:42 PM':'06:0'+i+' PM'}</td><td>{i===2?'—':'7h 4'+i+'m'}</td><td><span className={`status ${i===2?'warning':'success'}`}>{i===2?'On leave':'Present'}</span></td></tr>)}</tbody></table></div></section>
   </div>;
 
-  const timeOffPage = <div className="page-content"><SectionTitle title="Time off" subtitle="Review requests and keep leave policies moving." action={<button className="button primary" onClick={()=>notify('Leave policy editor opened')}><Plus size={16}/> Leave policy</button>}/><div className="stats-grid three"><StatCard label="Pending requests" value="14" trend="4 new" note="need review" icon={Clock3} tint="peach"/><StatCard label="Approved this month" value="32" trend="+8.1%" note="vs last month" icon={CheckCheck} tint="mint"/><StatCard label="Average balance" value="12.5 days" trend="Healthy" note="across employees" icon={Wallet} tint="blue"/></div><div className="panel"><div className="request-tabs">{tabs.map(t=><Capsule key={t} active={filter===t} onClick={()=>setFilter(t)}>{t}{t==='Pending'&&<span className="tab-count">14</span>}</Capsule>)}</div>{requests.map((r,i)=><div className="full-request" key={r.name}><Avatar initials={r.initials} color={r.color}/><div className="request-info"><strong>{r.name}</strong><span>{r.type} · {r.dates}</span></div><span className="request-days">{r.days}</span><span className={`status ${approved.includes(r.name)?'success':'warning'}`}>{approved.includes(r.name)?'Approved':'Pending'}</span><div className="row-actions"><button className="button tiny secondary" onClick={()=>notify('Request details opened')}>Details</button><button className="button tiny primary" onClick={()=>{setApproved([...approved,r.name]);notify('Request approved');}}>Approve</button></div></div>)}</div></div>;
+  const visibleLeaveRequests = leaveRequests.filter(r => filter === 'All' || r.status === filter.toLowerCase() || (filter === 'Declined' && r.status === 'rejected'));
+  const timeOffPage = <div className="page-content">
+    <SectionTitle title="Time off" subtitle={canReviewRequests ? 'Review team requests and track your own time off.' : 'Request time away and follow every decision.'} action={<button className="button primary" onClick={()=>setShowLeaveForm(true)}><Plus size={16}/> Request time off</button>}/>
+    <div className="panel leave-panel"><div className="request-tabs">{tabs.map(t=><Capsule key={t} active={filter===t} onClick={()=>setFilter(t)}>{t}</Capsule>)}</div>
+      {visibleLeaveRequests.length===0 ? <div className="empty-state"><CalendarDays size={24}/><strong>No leave requests yet</strong><span>Your requests will appear here.</span></div> : visibleLeaveRequests.map(r=><div className="full-request" key={r.id}><div className="request-avatar">#{r.id}</div><div className="request-info"><strong>{leaveTypes.find(t=>t.id===r.leave_type_id)?.name || 'Leave request'}</strong><span>{r.start_date} – {r.end_date} · {r.reason}</span></div><span className={'status '+(r.status==='approved'?'success':r.status==='rejected'?'danger':'warning')}>{r.status}</span>
+        {r.status==='pending' && <div className="row-actions">{canReviewRequests ? <><button className="button tiny secondary" onClick={()=>decideLeave(r.id,'rejected')}>Decline</button><button className="button tiny primary" onClick={()=>decideLeave(r.id,'approved')}>Approve</button></> : <button className="button tiny secondary" onClick={()=>cancelLeave(r.id)}>Cancel</button>}</div>}</div>)}</div>
+    {showLeaveForm && <div className="employee-modal-backdrop" onClick={()=>setShowLeaveForm(false)}><form className="employee-modal" onSubmit={submitLeave} onClick={e=>e.stopPropagation()}>
+      <div className="employee-modal-head"><div><h2>Request time off</h2><p>Choose a leave type and dates for your request.</p></div><button type="button" onClick={()=>setShowLeaveForm(false)}><X size={18}/></button></div>
+      <label>Leave type<select required value={leaveForm.leave_type_id} onChange={e=>setLeaveForm({...leaveForm,leave_type_id:e.target.value})}><option value="">Select leave type</option>{leaveTypes.map(t=><option key={t.id} value={t.id}>{t.name} · {t.annual_allowance} days/year</option>)}</select></label>
+      <div className="employee-modal-grid"><label>From<input type="date" required value={leaveForm.start_date} onChange={e=>setLeaveForm({...leaveForm,start_date:e.target.value})}/></label><label>To<input type="date" min={leaveForm.start_date} required value={leaveForm.end_date} onChange={e=>setLeaveForm({...leaveForm,end_date:e.target.value})}/></label></div>
+      <label>Reason<textarea required minLength={3} maxLength={2000} rows={3} value={leaveForm.reason} onChange={e=>setLeaveForm({...leaveForm,reason:e.target.value})}/></label>
+      <div className="employee-modal-actions"><button type="button" className="button secondary" onClick={()=>setShowLeaveForm(false)}>Cancel</button><button className="button primary" disabled={leaveSaving}>{leaveSaving?'Submitting…':'Submit request'} <ArrowRight size={15}/></button></div>
+    </form></div>}</div>;
 
   const wellnessPage = <div className="page-content"><SectionTitle title="Wellness" subtitle="Build healthier habits with a happier, more balanced team." action={<button className="button secondary" onClick={()=>notify('Wellness report exported')}><Download size={15}/> Export</button>}/><div className="wellness-hero"><div><span className="eyebrow light">TEAM WELLNESS SCORE</span><h2>Small steps, <em>big impact.</em></h2><p>Your team's wellness participation is up 8% this week. Keep the momentum going.</p><button className="button light-button" onClick={()=>notify('Challenge creation opened')}><Sparkles size={15}/> Create a challenge</button></div><div className="hero-score"><div className="hero-ring"><strong>76</strong><small>out of 100</small></div></div></div><div className="wellness-grid">{wellness.map(m=>{const Icon=m.icon;return <div className="wellness-metric panel" key={m.label}><div className="metric-head"><span className={`metric-icon ${m.tone}`}><Icon size={18}/></span><MoreHorizontal size={18}/></div><span className="metric-label">{m.label}</span><strong className="metric-value">{m.value}</strong><span className="metric-target">Goal: {m.target}</span><div className="progress-track"><div className={`progress-fill ${m.tone}`} style={{width:`${m.pct}%`}}/></div><div className="metric-bottom"><span>{m.pct}% completed</span><span className="source-tag">Mixed data</span></div></div>})}</div><div className="panel challenge-card"><div><span className="eyebrow">TEAM CHALLENGE · 7 DAYS LEFT</span><h3>Move more, feel better</h3><p>Join your colleagues in reaching 8,000 steps a day. Every step counts.</p><div className="challenge-meta"><span><Users size={14}/> 86 participants</span><span><Award size={14}/> 120 points</span></div></div><div className="challenge-progress"><strong>68%</strong><div className="progress-track"><div className="progress-fill green" style={{width:'68%'}}/></div><small>Overall completion</small><button className="text-button" onClick={()=>notify('Challenge details opened')}>View challenge <ArrowRight size={14}/></button></div></div></div>;
 
