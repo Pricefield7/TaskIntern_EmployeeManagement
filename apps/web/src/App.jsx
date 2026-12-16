@@ -112,6 +112,9 @@ export default function App() {
   const [showMetricForm, setShowMetricForm] = useState(false);
   const [metricSaving, setMetricSaving] = useState(false);
   const [metricForm, setMetricForm] = useState({metric:'steps',value:'',unit:'steps',recorded_at:new Date().toISOString().slice(0,16)});
+  const [showGoalForm, setShowGoalForm] = useState(false);
+  const [goalSaving, setGoalSaving] = useState(false);
+  const [goalForm, setGoalForm] = useState({metric:'steps',target_value:'8000',unit:'steps',period:'daily',scope:'company',department:'',starts_on:new Date().toISOString().slice(0,10)});
   const [myAwards, setMyAwards] = useState([]);
   const [awardTiers, setAwardTiers] = useState([]);
   const [awardRules, setAwardRules] = useState([]);
@@ -191,6 +194,12 @@ export default function App() {
     setWellnessGoals(goals); setWellnessEntries(entries);
   };
   useEffect(() => { if (currentUser && active === 'Wellness') loadWellness().catch(err=>notify(err.message)); }, [currentUser, active]);
+  const saveWellnessGoal = async event => {
+    event.preventDefault(); setGoalSaving(true);
+    try { await apiRequest('/wellness/goals',{method:'POST',body:JSON.stringify({...goalForm,target_value:Number(goalForm.target_value),department:goalForm.scope==='department'?goalForm.department:null})});
+      setShowGoalForm(false); await loadWellness(); notify('Wellness goal assigned');
+    } catch(err) { notify(err.message); } finally { setGoalSaving(false); }
+  };
   const saveMetric = async event => {
     event.preventDefault(); setMetricSaving(true);
     try { await apiRequest('/wellness/entries',{method:'POST',body:JSON.stringify({...metricForm,value:Number(metricForm.value),recorded_at:new Date(metricForm.recorded_at).toISOString(),source:'manual'})});
@@ -320,9 +329,18 @@ export default function App() {
     </form></div>}</div>;
 
   const wellnessPage = <div className="page-content">
-    <SectionTitle title="Wellness" subtitle="Track your habits and make progress towards your active goals." action={<button className="button primary" onClick={()=>setShowMetricForm(true)}><Plus size={16}/> Log a metric</button>}/>
+    <SectionTitle title="Wellness" subtitle="Track your habits and make progress towards your active goals." action={<div className="section-actions">{canManagePeople&&<button className="button secondary" onClick={()=>setShowGoalForm(true)}><Plus size={16}/> Assign goal</button>}<button className="button primary" onClick={()=>setShowMetricForm(true)}><Plus size={16}/> Log a metric</button></div>}/>
     <div className="wellness-grid">{wellnessGoals.map(goal=>{const entry=wellnessEntries.find(item=>item.metric===goal.metric);const current=entry?Number(entry.value):0;const target=Number(goal.target_value)||1;const pct=Math.min(100,Math.round(current/target*100));return <div className="wellness-metric panel" key={goal.id}><div className="metric-head"><span className="metric-icon green"><HeartPulse size={18}/></span><span className="source-tag">{goal.scope}</span></div><span className="metric-label">{goal.metric}</span><strong className="metric-value">{entry?entry.value+" "+entry.unit:"No entry yet"}</strong><span className="metric-target">Goal: {goal.target_value} {goal.unit} · {goal.period}</span><div className="progress-track"><div className="progress-fill green" style={{width:pct+"%"}}/></div><div className="metric-bottom"><span>{pct}% completed</span><span className="source-tag">{entry?.source||"Waiting for data"}</span></div></div>})}</div>
     {wellnessGoals.length===0 && <div className="panel empty-state"><HeartPulse size={24}/><strong>No active wellness goals</strong><span>Your HR team has not assigned goals yet.</span></div>}
+    {showGoalForm && <div className="employee-modal-backdrop" onClick={()=>setShowGoalForm(false)}><form className="employee-modal" onSubmit={saveWellnessGoal} onClick={e=>e.stopPropagation()}>
+      <div className="employee-modal-head"><div><h2>Assign a wellness goal</h2><p>Set a company-wide or department target.</p></div><button type="button" onClick={()=>setShowGoalForm(false)}><X size={18}/></button></div>
+      <label>Metric<select value={goalForm.metric} onChange={e=>setGoalForm({...goalForm,metric:e.target.value,unit:e.target.value==="steps"?"steps":e.target.value==="sleep"?"hours":e.target.value==="water"?"litres":"minutes"})}><option value="steps">Steps</option><option value="sleep">Sleep</option><option value="water">Water</option><option value="workouts">Workouts</option></select></label>
+      <div className="employee-modal-grid"><label>Target<input type="number" min="0.1" step="any" required value={goalForm.target_value} onChange={e=>setGoalForm({...goalForm,target_value:e.target.value})}/></label><label>Unit<input required value={goalForm.unit} onChange={e=>setGoalForm({...goalForm,unit:e.target.value})}/></label></div>
+      <div className="employee-modal-grid"><label>Period<select value={goalForm.period} onChange={e=>setGoalForm({...goalForm,period:e.target.value})}><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></label><label>Scope<select value={goalForm.scope} onChange={e=>setGoalForm({...goalForm,scope:e.target.value})}><option value="company">Company</option><option value="department">Department</option></select></label></div>
+      {goalForm.scope==="department" && <label>Department<input required value={goalForm.department} onChange={e=>setGoalForm({...goalForm,department:e.target.value})}/></label>}
+      <label>Starts on<input type="date" required value={goalForm.starts_on} onChange={e=>setGoalForm({...goalForm,starts_on:e.target.value})}/></label>
+      <div className="employee-modal-actions"><button type="button" className="button secondary" onClick={()=>setShowGoalForm(false)}>Cancel</button><button className="button primary" disabled={goalSaving}>{goalSaving?"Saving…":"Assign goal"} <ArrowRight size={15}/></button></div>
+    </form></div>}
     {showMetricForm && <div className="employee-modal-backdrop" onClick={()=>setShowMetricForm(false)}><form className="employee-modal" onSubmit={saveMetric} onClick={e=>e.stopPropagation()}>
       <div className="employee-modal-head"><div><h2>Log a wellness metric</h2><p>Add a manual entry to your wellness history.</p></div><button type="button" onClick={()=>setShowMetricForm(false)}><X size={18}/></button></div>
       <label>Metric<select value={metricForm.metric} onChange={e=>setMetricForm({...metricForm,metric:e.target.value,unit:e.target.value==="steps"?"steps":e.target.value==="sleep"?"hours":e.target.value==="water"?"litres":"minutes"})}><option value="steps">Steps</option><option value="sleep">Sleep</option><option value="water">Water</option><option value="workouts">Workouts</option></select></label>
