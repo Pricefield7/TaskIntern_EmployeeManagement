@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.deps import get_current_user
 from app.core.database import get_db
 from app.core.security import create_access_token, verify_password
 from app.models import User
@@ -25,5 +26,5 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
 
 
 @router.get("/me", response_model=UserSummary)
-def me(user: User = Depends(__import__("app.api.deps", fromlist=["get_current_user"]).get_current_user)):
+def me(user: User = Depends(get_current_user)):
     return user
