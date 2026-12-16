@@ -5,7 +5,7 @@ import jwt
 
 from app.core.database import get_db
 from app.core.security import decode_token
-from app.models import User
+from app.models import Company, User
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -26,6 +26,10 @@ def get_current_user(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Account is unavailable")
     if user.company_id != payload.get("company_id") or user.role != payload.get("role"):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Session no longer valid")
+    if user.company_id is not None:
+        company = db.get(Company, user.company_id)
+        if company is None or company.status != "active":
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This company workspace is not active")
     return user
 
 
