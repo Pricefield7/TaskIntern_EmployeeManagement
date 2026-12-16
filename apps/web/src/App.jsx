@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { apiRequest, authStore, signIn } from './api.js';
 import {
   Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Bell, CalendarDays,
   Check, CheckCheck, ChevronDown, ChevronLeft, ChevronRight, CircleHelp,
@@ -56,18 +57,56 @@ function SectionTitle({ title, subtitle, action }) {
   return <div className="section-title"><div><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>{action}</div>;
 }
 
+function LoginScreen({ onLogin }) {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const submit = async (event) => {
+    event.preventDefault(); setBusy(true); setError('');
+    try { await onLogin(email, password); }
+    catch (err) { setError(err.message || 'Unable to sign in.'); }
+    finally { setBusy(false); }
+  };
+  return <div className="login-screen"><form className="login-card" onSubmit={submit}>
+    <div className="brand-mark login-mark"><Waves size={22}/></div>
+    <span className="eyebrow">PEOPLEFLOW WORKSPACE</span><h1>Welcome back.</h1>
+    <p>Sign in to manage your people and your day.</p>
+    <label>Work email<input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@company.com"/></label>
+    <label>Password<input type="password" autoComplete="current-password" required minLength={8} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Enter your password"/></label>
+    {error && <div className="login-error" role="alert">{error}</div>}
+    <button className="button primary login-submit" disabled={busy}>{busy?'Signing in…':'Sign in'} <ArrowRight size={15}/></button>
+    <small>Use your company workspace account.</small>
+  </form></div>;
+}
 export default function App() {
   const [active, setActive] = useState('Overview');
   const [mobileOpen, setMobileOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('All');
-  const [checkedIn, setCheckedIn] = useState(true);
+  const [checkedIn, setCheckedIn] = useState(false);
+  const [currentUser, setCurrentUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
   const [toast, setToast] = useState('');
   const [approved, setApproved] = useState([]);
   const [selectedRange, setSelectedRange] = useState('This week');
   const [showProfile, setShowProfile] = useState(false);
 
   const notify = (message) => { setToast(message); window.setTimeout(() => setToast(''), 2600); };
+  useEffect(() => {
+    if (!authStore.getToken()) { setAuthLoading(false); return; }
+    apiRequest('/auth/me').then(setCurrentUser).catch(() => authStore.clear()).finally(() => setAuthLoading(false));
+  }, []);
+  useEffect(() => {
+    if (!currentUser) return;
+    apiRequest('/attendance/me?limit=1').then(records => {
+      const now = new Date();
+      const today = [now.getFullYear(), String(now.getMonth()+1).padStart(2,'0'), String(now.getDate()).padStart(2,'0')].join('-');
+      setCheckedIn(Boolean(records?.[0] && records[0].work_date === today && !records[0].check_out_at));
+    }).catch(() => {});
+  }, [currentUser]);
+  const handleLogin = async (email, password) => setCurrentUser(await signIn(email, password));
+  const handleLogout = () => { authStore.clear(); setCurrentUser(null); setCheckedIn(false); };
   const filteredPeople = useMemo(() => people.filter(p => (p.name + p.role + p.team).toLowerCase().includes(query.toLowerCase())), [query]);
 
   const sidebar = <aside className={`sidebar ${mobileOpen ? 'open' : ''}`}>
@@ -82,8 +121,8 @@ export default function App() {
     </nav>
     <div className="sidebar-bottom">
       <div className="help-card"><div className="help-icon"><CircleHelp size={17}/></div><strong>Need a hand?</strong><p>Visit our help centre for quick answers.</p><button onClick={() => notify('Help centre is coming soon')}>Get support <ArrowRight size={13}/></button></div>
-      <button className="profile-switch" onClick={() => setShowProfile(!showProfile)}><Avatar initials="JD" color="green" /><span><strong>Jamie Doe</strong><small>HR Administrator</small></span><MoreHorizontal size={18}/></button>
-      {showProfile && <div className="profile-menu"><button onClick={() => notify('Profile settings opened')}>My profile</button><button onClick={() => notify('You are signed out in this demo')}>Sign out</button></div>}
+      <button className="profile-switch" onClick={() => setShowProfile(!showProfile)}><Avatar initials="JD" color="green" /><span><strong>{currentUser?.full_name || 'Workspace user'}</strong><small>{currentUser?.role || 'Employee'}</small></span><MoreHorizontal size={18}/></button>
+      {showProfile && <div className="profile-menu"><button onClick={() => notify('Profile settings opened')}>My profile</button><button onClick={handleLogout}>Sign out</button></div>}
     </div>
   </aside>;
 
@@ -136,7 +175,7 @@ export default function App() {
   const attendancePage = <div className="page-content">
     <SectionTitle title="Attendance" subtitle="Keep track of working hours and daily attendance." action={<button className="button secondary" onClick={()=>notify('Attendance report exported')}><Download size={15}/> Export report</button>}/>
     <div className="stats-grid three"><StatCard label="Present today" value="219" trend="+4.2%" note="vs yesterday" icon={CalendarCheck} tint="mint"/><StatCard label="Late arrivals" value="8" trend="-2.4%" note="vs last week" icon={Clock3} tint="peach"/><StatCard label="Avg. work hours" value="7h 42m" trend="+3.1%" note="this month" icon={Activity} tint="blue"/></div>
-    <div className="panel attendance-live"><div><span className="eyebrow">YOUR ATTENDANCE · TODAY</span><h2>{checkedIn?'You’re checked in':'You’re currently checked out'}</h2><p>{checkedIn?'Your workday is in progress. Remember to check out when you finish.':'Start your workday by checking in.'}</p></div><div className="live-time"><Clock3 size={18}/><strong>{checkedIn?'09:04 AM':'— — : — —'}</strong><small>{checkedIn?'Checked in today':'No active session'}</small></div><button className={`button ${checkedIn?'secondary':'primary'}`} onClick={()=>{setCheckedIn(!checkedIn);notify(checkedIn?'You have checked out':'You have checked in');}}>{checkedIn?'Check out':'Check in'} <ArrowRight size={15}/></button></div>
+    <div className="panel attendance-live"><div><span className="eyebrow">YOUR ATTENDANCE · TODAY</span><h2>{checkedIn?'You’re checked in':'You’re currently checked out'}</h2><p>{checkedIn?'Your workday is in progress. Remember to check out when you finish.':'Start your workday by checking in.'}</p></div><div className="live-time"><Clock3 size={18}/><strong>{checkedIn?'09:04 AM':'— — : — —'}</strong><small>{checkedIn?'Checked in today':'No active session'}</small></div><button className={`button ${checkedIn?'secondary':'primary'}`} onClick={async()=>{try{await apiRequest(checkedIn?'/attendance/check-out':'/attendance/check-in',{method:'POST'});setCheckedIn(!checkedIn);notify(checkedIn?'You have checked out':'You have checked in');}catch(err){notify(err.message);}}}>{checkedIn?'Check out':'Check in'} <ArrowRight size={15}/></button></div>
     <section className="panel"><SectionTitle title="Daily records" subtitle="Attendance records for your team" action={<div className="capsule-group"><Capsule active>Today</Capsule><Capsule>Yesterday</Capsule><Capsule>This week</Capsule></div>}/><div className="table-wrap"><table><thead><tr><th>EMPLOYEE</th><th>CHECK IN</th><th>CHECK OUT</th><th>WORK HOURS</th><th>STATUS</th></tr></thead><tbody>{people.map((p,i)=><tr key={p.name}><td><div className="person-cell"><Avatar initials={p.initials} color={p.color}/><div><strong>{p.name}</strong><small>{p.team}</small></div></div></td><td>{i===2?'—':'09:0'+i+' AM'}</td><td>{i===2?'—':i===0?'05:42 PM':'06:0'+i+' PM'}</td><td>{i===2?'—':'7h 4'+i+'m'}</td><td><span className={`status ${i===2?'warning':'success'}`}>{i===2?'On leave':'Present'}</span></td></tr>)}</tbody></table></div></section>
   </div>;
 
@@ -152,5 +191,7 @@ export default function App() {
 
   const page = active==='Overview'?overview:active==='People'?peoplePage:active==='Attendance'?attendancePage:active==='Time off'?timeOffPage:active==='Wellness'?wellnessPage:active==='Recognition'?recognitionPage:active==='Reports'?reportsPage:genericPage;
 
+  if (authLoading) return <div className="auth-loading">Loading your workspace…</div>;
+  if (!currentUser) return <LoginScreen onLogin={handleLogin}/>;
   return <div className="app-shell">{sidebar}{mobileOpen&&<button className="scrim" onClick={()=>setMobileOpen(false)} aria-label="Close menu"/>}<main className="main-area">{header}{page}</main>{toast&&<div className="toast"><CircleCheck size={17}/>{toast}</div>}</div>;
 }
