@@ -101,6 +101,10 @@ export default function App() {
   const [showLeaveForm, setShowLeaveForm] = useState(false);
   const [leaveSaving, setLeaveSaving] = useState(false);
   const [leaveForm, setLeaveForm] = useState({ leave_type_id: '', start_date: '', end_date: '', reason: '' });
+  const [permissionRequests, setPermissionRequests] = useState([]);
+  const [showPermissionForm, setShowPermissionForm] = useState(false);
+  const [permissionSaving, setPermissionSaving] = useState(false);
+  const [permissionForm, setPermissionForm] = useState({ request_type: 'late_arrival', request_date: '', start_time: '', end_time: '', reason: '' });
 
   const notify = (message) => { setToast(message); window.setTimeout(() => setToast(''), 2600); };
   useEffect(() => {
@@ -158,6 +162,23 @@ export default function App() {
   };
   const decideLeave = async (id, decision) => {
     try { await apiRequest('/leave-requests/'+id+'/decision',{method:'POST',body:JSON.stringify({status:decision})}); await loadLeave(); notify('Leave request '+decision); }
+    catch(err) { notify(err.message); }
+  };
+  const loadPermissions = async () => {
+    const [mine, queue] = await Promise.all([apiRequest('/permissions/me'), canReviewRequests ? apiRequest('/permissions') : Promise.resolve([])]);
+    const byId = new Map(); [...mine, ...queue].forEach(item => byId.set(item.id,item));
+    setPermissionRequests([...byId.values()].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)));
+  };
+  useEffect(() => { if (currentUser && active === 'Permissions') loadPermissions().catch(err=>notify(err.message)); }, [currentUser, active]);
+  const submitPermission = async event => {
+    event.preventDefault(); setPermissionSaving(true);
+    try { await apiRequest('/permissions',{method:'POST',body:JSON.stringify({...permissionForm,start_time:permissionForm.start_time||null,end_time:permissionForm.end_time||null})});
+      setShowPermissionForm(false); setPermissionForm({request_type:'late_arrival',request_date:'',start_time:'',end_time:'',reason:''});
+      await loadPermissions(); notify('Permission request submitted');
+    } catch(err) { notify(err.message); } finally { setPermissionSaving(false); }
+  };
+  const decidePermission = async (id, decision) => {
+    try { await apiRequest('/permissions/'+id+'/decision',{method:'POST',body:JSON.stringify({status:decision})}); await loadPermissions(); notify('Permission request '+decision); }
     catch(err) { notify(err.message); }
   };
   const cancelLeave = async id => {
@@ -255,9 +276,21 @@ export default function App() {
 
   const reportsPage = <div className="page-content"><SectionTitle title="Reports" subtitle="Understand trends across your people operations." action={<button className="button secondary" onClick={()=>notify('Report export prepared')}><Download size={15}/> Export report</button>}/><div className="report-grid">{[{icon:CalendarCheck,title:'Attendance report',desc:'Daily presence, working hours and punctuality.',tag:'Updated today'},{icon:CalendarDays,title:'Leave report',desc:'Leave balances, usage and upcoming absences.',tag:'Updated today'},{icon:HeartPulse,title:'Wellness report',desc:'Goal completion, engagement and challenge results.',tag:'Updated yesterday'},{icon:Award,title:'Recognition report',desc:'Award distribution, points and eligibility.',tag:'Updated yesterday'}].map((r,i)=>{const Icon=r.icon;return <div className="panel report-card" key={r.title}><span className="report-icon"><Icon size={19}/></span><h3>{r.title}</h3><p>{r.desc}</p><div><small>{r.tag}</small><button className="text-button" onClick={()=>notify(`${r.title} opened`)}>Open report <ArrowRight size={14}/></button></div></div>})}</div></div>;
 
-  const genericPage = <div className="page-content"><SectionTitle title={active} subtitle={active==='Settings'?'Manage your workspace preferences and company settings.':`Keep your ${active.toLowerCase()} organized in one place.`} action={<button className="button primary" onClick={()=>notify(`Create ${active.toLowerCase()} flow opened')}><Plus size={16}/> Create new</button>}/><div className="panel placeholder-panel"><div className="placeholder-icon"><Command size={24}/></div><h3>{active} workspace</h3><p>This section is part of the product plan. Its detailed workflows will be connected to the API as the modules are implemented.</p><button className="button secondary" onClick={()=>notify('You are viewing the UI preview')}>Explore workspace <ArrowRight size={15}/></button></div></div>;
+  const permissionsPage = <div className="page-content">
+    <SectionTitle title="Permissions" subtitle={canReviewRequests?'Review time adjustments and short absence requests.':'Request a late arrival, early departure or short absence.'} action={<button className="button primary" onClick={()=>setShowPermissionForm(true)}><Plus size={16}/> New request</button>}/>
+    <div className="panel leave-panel"><div className="request-tabs">{tabs.map(t=><Capsule key={t} active={filter===t} onClick={()=>setFilter(t)}>{t}</Capsule>)}</div>
+      {permissionRequests.filter(r=>filter==='All'||r.status===filter.toLowerCase()||(filter==='Declined'&&r.status==='rejected')).length===0 ? <div className="empty-state"><ClipboardList size={24}/><strong>No permission requests</strong><span>New requests will appear here.</span></div> : permissionRequests.filter(r=>filter==='All'||r.status===filter.toLowerCase()||(filter==='Declined'&&r.status==='rejected')).map(r=><div className="full-request" key={r.id}><div className="request-avatar">#{r.id}</div><div className="request-info"><strong>{r.request_type.replace('_',' ')}</strong><span>{r.request_date} · {r.start_time||'Time not specified'}{r.end_time?' – '+r.end_time:''} · {r.reason}</span></div><span className={'status '+(r.status==='approved'?'success':r.status==='rejected'?'danger':'warning')}>{r.status}</span>{r.status==='pending'&&canReviewRequests&&<div className="row-actions"><button className="button tiny secondary" onClick={()=>decidePermission(r.id,'rejected')}>Decline</button><button className="button tiny primary" onClick={()=>decidePermission(r.id,'approved')}>Approve</button></div>}</div>)}</div>
+    {showPermissionForm && <div className="employee-modal-backdrop" onClick={()=>setShowPermissionForm(false)}><form className="employee-modal" onSubmit={submitPermission} onClick={e=>e.stopPropagation()}>
+      <div className="employee-modal-head"><div><h2>New permission request</h2><p>Tell your manager when you need time away.</p></div><button type="button" onClick={()=>setShowPermissionForm(false)}><X size={18}/></button></div>
+      <label>Request type<select value={permissionForm.request_type} onChange={e=>setPermissionForm({...permissionForm,request_type:e.target.value})}><option value="late_arrival">Late arrival</option><option value="early_departure">Early departure</option><option value="short_absence">Short absence</option></select></label>
+      <label>Date<input type="date" required value={permissionForm.request_date} onChange={e=>setPermissionForm({...permissionForm,request_date:e.target.value})}/></label>
+      <div className="employee-modal-grid"><label>From<input type="time" value={permissionForm.start_time} onChange={e=>setPermissionForm({...permissionForm,start_time:e.target.value})}/></label><label>To<input type="time" value={permissionForm.end_time} onChange={e=>setPermissionForm({...permissionForm,end_time:e.target.value})}/></label></div>
+      <label>Reason<textarea required minLength={3} maxLength={2000} rows={3} value={permissionForm.reason} onChange={e=>setPermissionForm({...permissionForm,reason:e.target.value})}/></label>
+      <div className="employee-modal-actions"><button type="button" className="button secondary" onClick={()=>setShowPermissionForm(false)}>Cancel</button><button className="button primary" disabled={permissionSaving}>{permissionSaving?'Submitting…':'Submit request'} <ArrowRight size={15}/></button></div>
+    </form></div>}</div>;
+  const genericPage = <div className="page-content"><SectionTitle title={active} subtitle={active==='Settings'?'Manage your workspace preferences and company settings.':`Keep your ${active.toLowerCase()} organized in one place.`} action={<button className="button primary" onClick={()=>notify(`Create ${active.toLowerCase()} flow opened`)}><Plus size={16}/> Create new</button>}/><div className="panel placeholder-panel"><div className="placeholder-icon"><Command size={24}/></div><h3>{active} workspace</h3><p>This section is part of the product plan. Its detailed workflows will be connected to the API as the modules are implemented.</p><button className="button secondary" onClick={()=>notify('You are viewing the UI preview')}>Explore workspace <ArrowRight size={15}/></button></div></div>;
 
-  const page = active==='Overview'?overview:active==='People'?peoplePage:active==='Attendance'?attendancePage:active==='Time off'?timeOffPage:active==='Wellness'?wellnessPage:active==='Recognition'?recognitionPage:active==='Reports'?reportsPage:genericPage;
+  const page = active==='Overview'?overview:active==='People'?peoplePage:active==='Attendance'?attendancePage:active==='Time off'?timeOffPage:active==='Permissions'?permissionsPage:active==='Wellness'?wellnessPage:active==='Recognition'?recognitionPage:active==='Reports'?reportsPage:genericPage;
 
   if (authLoading) return <div className="auth-loading">Loading your workspace…</div>;
   if (!currentUser) return <LoginScreen onLogin={handleLogin}/>;
