@@ -186,6 +186,7 @@ class EmployeeCreate(BaseModel):
     role: Literal["employee", "manager", "hr"] = "employee"
     department: str | None = Field(default=None, max_length=100)
     designation: str | None = Field(default=None, max_length=120)
+    manager_id: int | None = None
 
 
 class EmployeeResponse(BaseModel):
@@ -195,6 +196,7 @@ class EmployeeResponse(BaseModel):
     role: str
     department: str | None
     designation: str | None
+    manager_id: int | None
     is_active: bool
     created_at: datetime
     model_config = ConfigDict(from_attributes=True)
