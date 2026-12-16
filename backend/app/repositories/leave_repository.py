@@ -19,6 +19,16 @@ class LeaveRepository:
             LeaveType.is_active.is_(True),
         ))
 
+    def has_overlapping_request(self, company_id: int, employee_id: int, start_date, end_date) -> bool:
+        existing = self.db.scalar(select(LeaveRequest.id).where(
+            LeaveRequest.company_id == company_id,
+            LeaveRequest.employee_id == employee_id,
+            LeaveRequest.status.in_(["pending", "approved"]),
+            LeaveRequest.start_date <= end_date,
+            LeaveRequest.end_date >= start_date,
+        ).limit(1))
+        return existing is not None
+
     def add(self, request: LeaveRequest):
         self.db.add(request)
         self.db.commit()
