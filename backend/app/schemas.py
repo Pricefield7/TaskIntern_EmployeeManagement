@@ -133,8 +133,8 @@ class CompanyResponse(BaseModel):
 class PermissionCreate(BaseModel):
     request_type: Literal["late_arrival", "early_departure", "short_absence"]
     request_date: date
-    start_time: str | None = Field(default=None, pattern=r"^([01]\\d|2[0-3]):[0-5]\\d$")
-    end_time: str | None = Field(default=None, pattern=r"^([01]\\d|2[0-3]):[0-5]\\d$")
+    start_time: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    end_time: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     reason: str = Field(min_length=3, max_length=2000)
 
 
