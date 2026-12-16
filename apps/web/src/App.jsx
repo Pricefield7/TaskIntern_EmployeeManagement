@@ -101,6 +101,8 @@ export default function App() {
   const [showLeaveForm, setShowLeaveForm] = useState(false);
   const [leaveSaving, setLeaveSaving] = useState(false);
   const [leaveForm, setLeaveForm] = useState({ leave_type_id: '', start_date: '', end_date: '', reason: '' });
+  const [teamAttendance, setTeamAttendance] = useState([]);
+  const [attendanceLoading, setAttendanceLoading] = useState(false);
   const [permissionRequests, setPermissionRequests] = useState([]);
   const [showPermissionForm, setShowPermissionForm] = useState(false);
   const [permissionSaving, setPermissionSaving] = useState(false);
@@ -143,6 +145,15 @@ export default function App() {
   const filteredPeople = useMemo(() => employees.map(e => ({ id:e.id, name:e.full_name, email:e.email, role:e.designation || e.role, team:e.department || 'Unassigned', status:e.is_active?'Active':'Inactive', initials:e.full_name.split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase(), color:'mint' })), [employees]);
   const visibleNav = nav.filter(item => item.label !== 'People' || canViewPeople);
   const canReviewRequests = ['manager', 'hr', 'company_admin'].includes(currentUser?.role);
+  const loadAttendance = async () => {
+    setAttendanceLoading(true);
+    try {
+      const today = new Date().toISOString().slice(0,10);
+      const rows = canReviewRequests ? await apiRequest('/attendance?work_date='+today) : await apiRequest('/attendance/me?limit=30');
+      setTeamAttendance(rows);
+    } catch(err) { notify(err.message); } finally { setAttendanceLoading(false); }
+  };
+  useEffect(() => { if (currentUser && (active === 'Attendance' || active === 'Overview')) loadAttendance(); }, [currentUser, active]);
   const loadLeave = async () => {
     const [types, mine, queue] = await Promise.all([
       apiRequest('/leave-types'), apiRequest('/leave-requests/me'),
@@ -212,7 +223,7 @@ export default function App() {
     <div className="welcome-row"><div><div className="eyebrow"><Sun size={14}/> THURSDAY, DECEMBER 17, 2026</div><h1>Good morning, Jamie <span>✦</span></h1><p>Here’s what’s happening with your team today.</p></div>{canManagePeople && <button className="button primary" onClick={() => setShowEmployeeForm(true)}><Plus size={16}/> Add employee</button>}</div>
     <div className="stats-grid">
       <StatCard label="Total employees" value="248" trend="+12.5%" note="vs last month" icon={Users} tint="mint"/>
-      <StatCard label="Present today" value="219" trend="+4.2%" note="vs yesterday" icon={CalendarCheck} tint="blue"/>
+      <StatCard label="Present today" value={teamAttendance.filter(r=>r.status==="present").length.toString()} trend="Live" note="recorded check-ins" icon={CalendarCheck} tint="blue"/>
       <StatCard label="On leave" value="18" trend="2.1%" note="of total workforce" icon={Sun} tint="peach"/>
       <StatCard label="Pending requests" value="14" trend="Needs attention" note="across your teams" icon={Clock3} tint="violet"/>
     </div>
@@ -250,12 +261,11 @@ export default function App() {
   </div>;
 
   const attendancePage = <div className="page-content">
-    <SectionTitle title="Attendance" subtitle="Keep track of working hours and daily attendance." action={<button className="button secondary" onClick={()=>notify('Attendance report exported')}><Download size={15}/> Export report</button>}/>
-    <div className="stats-grid three"><StatCard label="Present today" value="219" trend="+4.2%" note="vs yesterday" icon={CalendarCheck} tint="mint"/><StatCard label="Late arrivals" value="8" trend="-2.4%" note="vs last week" icon={Clock3} tint="peach"/><StatCard label="Avg. work hours" value="7h 42m" trend="+3.1%" note="this month" icon={Activity} tint="blue"/></div>
-    <div className="panel attendance-live"><div><span className="eyebrow">YOUR ATTENDANCE · TODAY</span><h2>{checkedIn?'You’re checked in':'You’re currently checked out'}</h2><p>{checkedIn?'Your workday is in progress. Remember to check out when you finish.':'Start your workday by checking in.'}</p></div><div className="live-time"><Clock3 size={18}/><strong>{checkedIn?'09:04 AM':'— — : — —'}</strong><small>{checkedIn?'Checked in today':'No active session'}</small></div><button className={`button ${checkedIn?'secondary':'primary'}`} onClick={async()=>{try{await apiRequest(checkedIn?'/attendance/check-out':'/attendance/check-in',{method:'POST'});setCheckedIn(!checkedIn);notify(checkedIn?'You have checked out':'You have checked in');}catch(err){notify(err.message);}}}>{checkedIn?'Check out':'Check in'} <ArrowRight size={15}/></button></div>
-    <section className="panel"><SectionTitle title="Daily records" subtitle="Attendance records for your team" action={<div className="capsule-group"><Capsule active>Today</Capsule><Capsule>Yesterday</Capsule><Capsule>This week</Capsule></div>}/><div className="table-wrap"><table><thead><tr><th>EMPLOYEE</th><th>CHECK IN</th><th>CHECK OUT</th><th>WORK HOURS</th><th>STATUS</th></tr></thead><tbody>{people.map((p,i)=><tr key={p.name}><td><div className="person-cell"><Avatar initials={p.initials} color={p.color}/><div><strong>{p.name}</strong><small>{p.team}</small></div></div></td><td>{i===2?'—':'09:0'+i+' AM'}</td><td>{i===2?'—':i===0?'05:42 PM':'06:0'+i+' PM'}</td><td>{i===2?'—':'7h 4'+i+'m'}</td><td><span className={`status ${i===2?'warning':'success'}`}>{i===2?'On leave':'Present'}</span></td></tr>)}</tbody></table></div></section>
+    <SectionTitle title="Attendance" subtitle="Keep track of working hours and daily attendance." action={<button className="button secondary" onClick={()=>notify("Attendance export will be available with reports.")}><Download size={15}/> Export report</button>}/>
+    <div className="stats-grid three"><StatCard label="Present today" value={teamAttendance.filter(r=>r.status==="present").length.toString()} trend="Live" note="recorded check-ins" icon={CalendarCheck} tint="mint"/><StatCard label="Open sessions" value={teamAttendance.filter(r=>!r.check_out_at).length.toString()} trend="Live" note="not checked out yet" icon={Clock3} tint="peach"/><StatCard label="Completed shifts" value={teamAttendance.filter(r=>r.check_out_at).length.toString()} trend="Today" note="checked-out records" icon={Activity} tint="blue"/></div>
+    <div className="panel attendance-live"><div><span className="eyebrow">YOUR ATTENDANCE · TODAY</span><h2>{checkedIn?"You’re checked in":"You’re currently checked out"}</h2><p>{checkedIn?"Your workday is in progress. Remember to check out when you finish.":"Start your workday by checking in."}</p></div><div className="live-time"><Clock3 size={18}/><strong>{checkedIn?"Active":"— — : — —"}</strong><small>{checkedIn?"Checked in today":"No active session"}</small></div><button className={"button "+(checkedIn?"secondary":"primary")} onClick={async()=>{try{await apiRequest(checkedIn?"/attendance/check-out":"/attendance/check-in",{method:"POST"});setCheckedIn(!checkedIn);await loadAttendance();notify(checkedIn?"You have checked out":"You have checked in");}catch(err){notify(err.message);}}}>{checkedIn?"Check out":"Check in"} <ArrowRight size={15}/></button></div>
+    <section className="panel"><SectionTitle title={canReviewRequests?"Team attendance":"My attendance history"} subtitle="Attendance records for today and recent workdays"/><div className="table-wrap"><table><thead><tr><th>EMPLOYEE</th><th>CHECK IN</th><th>CHECK OUT</th><th>WORK HOURS</th><th>STATUS</th></tr></thead><tbody>{teamAttendance.map(r=><tr key={r.id}><td><div className="person-cell"><Avatar initials={(r.employee_name||currentUser.full_name).split(" ").map(x=>x[0]).slice(0,2).join("").toUpperCase()} color="mint"/><div><strong>{r.employee_name||currentUser.full_name}</strong><small>{r.department||currentUser.email}</small></div></div></td><td>{new Date(r.check_in_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</td><td>{r.check_out_at?new Date(r.check_out_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}):"—"}</td><td>{r.working_minutes==null?"In progress":Math.floor(r.working_minutes/60)+"h "+(r.working_minutes%60)+"m"}</td><td><span className={"status "+(r.status==="present"?"success":"warning")}>{r.check_out_at?"Completed":"In progress"}</span></td></tr>)}{teamAttendance.length===0&&<tr><td colSpan={5} className="table-empty">{attendanceLoading?"Loading attendance…":"No attendance records found."}</td></tr>}</tbody></table></div></section>
   </div>;
-
   const visibleLeaveRequests = leaveRequests.filter(r => filter === 'All' || r.status === filter.toLowerCase() || (filter === 'Declined' && r.status === 'rejected'));
   const timeOffPage = <div className="page-content">
     <SectionTitle title="Time off" subtitle={canReviewRequests ? 'Review team requests and track your own time off.' : 'Request time away and follow every decision.'} action={<button className="button primary" onClick={()=>setShowLeaveForm(true)}><Plus size={16}/> Request time off</button>}/>
