@@ -115,7 +115,7 @@ export default function App() {
     if (!currentUser) return;
     apiRequest('/attendance/me?limit=1').then(records => {
       const now = new Date();
-      const today = [now.getFullYear(), String(now.getMonth()+1).padStart(2,'0'), String(now.getDate()).padStart(2,'0')].join('-');
+      const today = now.toISOString().slice(0,10);
       setCheckedIn(Boolean(records?.[0] && records[0].work_date === today && !records[0].check_out_at));
     }).catch(() => {});
   }, [currentUser]);
