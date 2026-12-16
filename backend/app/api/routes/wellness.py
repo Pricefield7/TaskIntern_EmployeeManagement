@@ -4,8 +4,8 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, require_roles
 from app.core.database import get_db
-from app.models import WellnessEntry, WellnessGoal, User
-from app.schemas import WellnessEntryCreate, WellnessEntryResponse
+from app.models import User, WellnessEntry, WellnessGoal
+from app.schemas import WellnessEntryCreate, WellnessEntryResponse, WellnessGoalCreate
 
 router = APIRouter(prefix="/wellness", tags=["Wellness"])
 
@@ -34,28 +34,33 @@ def my_wellness_entries(limit: int = 100, db: Session = Depends(get_db), user: U
     if user.company_id is None:
         raise HTTPException(status_code=403, detail="A company workspace is required")
     safe_limit = min(max(limit, 1), 250)
-    return list(db.scalars(select(WellnessEntry).where(
+    statement = select(WellnessEntry).where(
         WellnessEntry.company_id == user.company_id,
         WellnessEntry.employee_id == user.id,
-    ).order_by(WellnessEntry.recorded_at.desc()).limit(safe_limit)))
+    ).order_by(WellnessEntry.recorded_at.desc()).limit(safe_limit)
+    return list(db.scalars(statement))
 
 
 @router.get("/goals")
 def active_wellness_goals(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     if user.company_id is None:
         raise HTTPException(status_code=403, detail="A company workspace is required")
-    return list(db.scalars(select(WellnessGoal).where(
+    statement = select(WellnessGoal).where(
         WellnessGoal.company_id == user.company_id,
         WellnessGoal.is_active.is_(True),
-    ).order_by(WellnessGoal.metric.asc())))
+    ).order_by(WellnessGoal.metric.asc())
+    return list(db.scalars(statement))
 
 
 @router.post("/goals", status_code=status.HTTP_201_CREATED)
-def create_wellness_goal(payload: dict, db: Session = Depends(get_db), user: User = Depends(require_roles("hr", "company_admin"))):
-    required = {"metric", "target_value", "unit", "period", "scope", "starts_on"}
-    if not required.issubset(payload):
-        raise HTTPException(status_code=422, detail="Missing required goal fields")
-    goal = WellnessGoal(company_id=user.company_id, **payload)
+def create_wellness_goal(payload: WellnessGoalCreate, db: Session = Depends(get_db), user: User = Depends(require_roles("hr", "company_admin"))):
+    if user.company_id is None:
+        raise HTTPException(status_code=403, detail="A company workspace is required")
+    if payload.employee_id is not None:
+        employee = db.scalar(select(User).where(User.id == payload.employee_id, User.company_id == user.company_id))
+        if employee is None:
+            raise HTTPException(status_code=404, detail="Employee was not found in this workspace")
+    goal = WellnessGoal(company_id=user.company_id, **payload.model_dump())
     db.add(goal)
     db.commit()
     db.refresh(goal)
