@@ -48,12 +48,12 @@ class PermissionService:
     def list_pending(self, user: User):
         if user.company_id is None:
             raise HTTPException(status_code=403, detail="A company workspace is required")
-        return self.repository.get_pending(user.company_id)
+        return self.repository.get_pending(user.company_id, user.id if user.role == "manager" else None)
 
     def decide(self, request_id: int, payload: PermissionDecision, user: User):
         if user.company_id is None:
             raise HTTPException(status_code=403, detail="A company workspace is required")
-        request = self.repository.get_pending_by_id(request_id, user.company_id)
+        request = self.repository.get_pending_by_id(request_id, user.company_id, user.id if user.role == "manager" else None)
         if request is None:
             raise HTTPException(status_code=404, detail="Pending permission request was not found")
         if request.employee_id == user.id:
