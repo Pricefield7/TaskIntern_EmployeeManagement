@@ -1,6 +1,6 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from app.models import LeaveRequest, LeaveType
+from app.models import LeaveRequest, LeaveType, User
 
 
 class LeaveRepository:
@@ -48,18 +48,28 @@ class LeaveRepository:
             LeaveRequest.employee_id == employee_id,
         ).order_by(LeaveRequest.created_at.desc())))
 
-    def list_pending(self, company_id: int):
-        return list(self.db.scalars(select(LeaveRequest).where(
+    def list_pending(self, company_id: int, manager_id: int | None = None):
+        statement = select(LeaveRequest).where(
             LeaveRequest.company_id == company_id,
             LeaveRequest.status == "pending",
-        ).order_by(LeaveRequest.created_at.asc())))
+        )
+        if manager_id is not None:
+            statement = statement.where(LeaveRequest.employee_id.in_(
+                select(User.id).where(User.manager_id == manager_id)
+            ))
+        return list(self.db.scalars(statement.order_by(LeaveRequest.created_at.asc())))
 
-    def get_pending(self, company_id: int, request_id: int):
-        return self.db.scalar(select(LeaveRequest).where(
+    def get_pending(self, company_id: int, request_id: int, manager_id: int | None = None):
+        statement = select(LeaveRequest).where(
             LeaveRequest.id == request_id,
             LeaveRequest.company_id == company_id,
             LeaveRequest.status == "pending",
-        ))
+        )
+        if manager_id is not None:
+            statement = statement.where(LeaveRequest.employee_id.in_(
+                select(User.id).where(User.manager_id == manager_id)
+            ))
+        return self.db.scalar(statement)
 
     def save(self, request: LeaveRequest):
         self.db.commit()
