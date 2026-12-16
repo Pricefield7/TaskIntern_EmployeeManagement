@@ -3,7 +3,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.security import hash_password
-from app.models import Company, User
+from app.models import Company, LeaveType, User
 from app.repositories.company_repository import CompanyRepository
 from app.schemas import CompanyCreate, CompanyStatusUpdate
 
@@ -29,6 +29,11 @@ class CompanyService:
                 is_active=True,
             )
             self.db.add(admin)
+            self.db.add_all([
+                LeaveType(company_id=company.id, name='Annual leave', annual_allowance=12, is_paid=True),
+                LeaveType(company_id=company.id, name='Sick leave', annual_allowance=10, is_paid=True),
+                LeaveType(company_id=company.id, name='Personal leave', annual_allowance=3, is_paid=True),
+            ])
             self.db.commit()
             self.db.refresh(company)
             return company
