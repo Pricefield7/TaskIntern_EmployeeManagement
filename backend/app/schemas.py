@@ -218,3 +218,36 @@ class AttendanceTeamResponse(BaseModel):
     check_out_at: datetime | None
     working_minutes: int | None
     status: str
+
+
+class AwardTierResponse(BaseModel):
+    id: int
+    code: str
+    name: str
+    points_required: int
+    is_active: bool
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AwardRuleResponse(BaseModel):
+    id: int
+    name: str
+    metric: str
+    threshold: Decimal
+    evaluation_period: str
+    points: int
+    is_automatic: bool
+    is_active: bool
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AwardIssuanceResponse(BaseModel):
+    id: int
+    employee_id: int
+    rule_id: int | None
+    tier_id: int | None
+    period_key: str
+    points: int
+    reason: str
+    created_at: datetime
+    model_config = ConfigDict(from_attributes=True)
