@@ -18,6 +18,10 @@ class LeaveService:
     def create(self, payload: LeaveCreate, user: User):
         if user.company_id is None:
             raise HTTPException(status_code=403, detail="A company workspace is required")
+        if payload.start_date < datetime.now(timezone.utc).date():
+            raise HTTPException(status_code=422, detail="Leave cannot start in the past")
+        if self.repository.has_overlapping_request(user.company_id, user.id, payload.start_date, payload.end_date):
+            raise HTTPException(status_code=409, detail="You already have a pending or approved request for overlapping dates")
         leave_type = self.repository.get_type(user.company_id, payload.leave_type_id)
         if leave_type is None:
             raise HTTPException(status_code=404, detail="Leave type was not found")
