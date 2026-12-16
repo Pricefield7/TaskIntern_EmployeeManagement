@@ -34,10 +34,7 @@ class AwardService:
     def create_rule(self, payload: AwardRuleCreate, user: User):
         company_id = self._company(user)
         rule = AwardRule(company_id=company_id, **payload.model_dump())
-        self.db.add(rule)
-        self.db.commit()
-        self.db.refresh(rule)
-        return rule
+        return self.repository.add_rule(rule)
 
     def list_mine(self, user: User):
         return self.repository.list_for_employee(self._company(user), user.id)
