@@ -7,8 +7,10 @@ class EmployeeRepository:
     def __init__(self, db: Session):
         self.db = db
 
-    def list_company(self, company_id: int, search: str | None = None):
+    def list_company(self, company_id: int, search: str | None = None, manager_id: int | None = None):
         statement = select(User).where(User.company_id == company_id).order_by(User.full_name.asc())
+        if manager_id is not None:
+            statement = statement.where(User.manager_id == manager_id)
         if search:
             term = f"%{search.strip()}%"
             statement = statement.where(User.full_name.ilike(term) | User.email.ilike(term))
