@@ -33,3 +33,5 @@
 .employee-modal-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .employee-modal-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:7px}
 @media(max-width:520px){.employee-modal{padding:20px}.employee-modal-grid{grid-template-columns:1fr}}
+
+.section-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
