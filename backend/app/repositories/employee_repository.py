@@ -16,5 +16,11 @@ class EmployeeRepository:
             statement = statement.where(User.full_name.ilike(term) | User.email.ilike(term))
         return list(self.db.scalars(statement))
 
+    def get_manager(self, company_id: int, manager_id: int):
+        return self.db.scalar(select(User).where(
+            User.id == manager_id, User.company_id == company_id,
+            User.role == "manager", User.is_active.is_(True),
+        ))
+
     def email_exists(self, company_id: int, email: str) -> bool:
         return self.db.scalar(select(User.id).where(User.company_id == company_id, User.email == email)) is not None
