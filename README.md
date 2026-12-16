@@ -10,7 +10,7 @@ A multi-company people operations and employee wellness platform built for the f
 - Database: PostgreSQL
 
 ## Design
-The product uses a calm, light management interface, a compact left sidebar, simple capsule filters, responsive layouts and a dark employee wellness mobile experience. See docs/UI-UX-SPEC.md, docs/ARCHITECTURE.md and docs/DELIVERY-CHECKLIST.md for the screen inventory, system design and honest implementation status.
+The product uses a calm, light management interface, a compact left sidebar, simple capsule filters, responsive layouts and a dark employee wellness mobile experience. See docs/UI-UX-SPEC.md, docs/ARCHITECTURE.md, docs/FIGMA-HANDOFF.md and docs/DELIVERY-CHECKLIST.md for the screen inventory, system design and honest implementation status.
 
 ## Start locally
 1. Create a PostgreSQL database.
