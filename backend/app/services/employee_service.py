@@ -15,7 +15,7 @@ class EmployeeService:
     def list(self, user: User, search: str | None = None):
         if user.company_id is None:
             raise HTTPException(status_code=403, detail="A company workspace is required")
-        return self.repository.list_company(user.company_id, search)
+        return self.repository.list_company(user.company_id, search, user.id if user.role == "manager" else None)
 
     def create(self, payload: EmployeeCreate, actor: User):
         if actor.company_id is None:
