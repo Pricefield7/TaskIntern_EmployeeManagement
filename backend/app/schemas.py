@@ -198,3 +198,11 @@ class EmployeeResponse(BaseModel):
     is_active: bool
     created_at: datetime
     model_config = ConfigDict(from_attributes=True)
+
+
+class LeaveTypeResponse(BaseModel):
+    id: int
+    name: str
+    annual_allowance: Decimal
+    is_paid: bool
+    model_config = ConfigDict(from_attributes=True)
