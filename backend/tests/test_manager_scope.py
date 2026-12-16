@@ -45,9 +45,12 @@ def test_manager_only_sees_direct_report_leave_and_permission_requests(client, t
     test_db.add_all([report_leave, other_leave, report_permission, other_permission])
     test_db.commit()
 
+    people_response = client.get("/api/v1/employees", headers=auth(manager))
     leave_response = client.get("/api/v1/leave-requests", headers=auth(manager))
     permission_response = client.get("/api/v1/permissions", headers=auth(manager))
 
+    assert people_response.status_code == 200
+    assert [row["email"] for row in people_response.json()] == ["report@alpha.example"]
     assert leave_response.status_code == 200
     assert [row["id"] for row in leave_response.json()] == [report_leave.id]
     assert permission_response.status_code == 200
