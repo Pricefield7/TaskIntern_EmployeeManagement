@@ -1,0 +1,156 @@
+import { useMemo, useState } from 'react';
+import {
+  Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Bell, CalendarDays,
+  Check, CheckCheck, ChevronDown, ChevronLeft, ChevronRight, CircleHelp,
+  Clock3, Command, Download, FileBarChart, Filter, Footprints, HeartPulse,
+  LayoutDashboard, LogOut, Menu, MoreHorizontal, Plus, Search, Settings,
+  ShieldCheck, Sparkles, Sun, Users, Wallet, Waves, X, Zap, Coffee,
+  Moon, Droplets, Dumbbell, Award, BriefcaseBusiness, Building2, UserRound,
+  CalendarCheck, ClipboardList, TrendingUp, CircleCheck, CircleAlert
+} from 'lucide-react';
+
+const nav = [
+  { label: 'Overview', icon: LayoutDashboard },
+  { label: 'People', icon: Users },
+  { label: 'Attendance', icon: Clock3 },
+  { label: 'Time off', icon: CalendarDays, count: '4' },
+  { label: 'Permissions', icon: ClipboardList },
+  { label: 'Wellness', icon: HeartPulse },
+  { label: 'Recognition', icon: Award },
+  { label: 'Reports', icon: FileBarChart },
+];
+const people = [
+  { name: 'Olivia Rhye', role: 'Product Designer', team: 'Design', status: 'Present', initials: 'OR', color: 'lilac' },
+  { name: 'Phoenix Baker', role: 'Engineering Lead', team: 'Engineering', status: 'Present', initials: 'PB', color: 'peach' },
+  { name: 'Lana Steiner', role: 'People Partner', team: 'People', status: 'On leave', initials: 'LS', color: 'mint' },
+  { name: 'Demi Wilkinson', role: 'Frontend Engineer', team: 'Engineering', status: 'Present', initials: 'DW', color: 'blue' },
+  { name: 'Candice Wu', role: 'UX Researcher', team: 'Design', status: 'Remote', initials: 'CW', color: 'rose' },
+];
+const requests = [
+  { name: 'Olivia Rhye', type: 'Annual leave', dates: '18–19 Dec, 2026', days: '2 days', initials: 'OR', color: 'lilac' },
+  { name: 'Phoenix Baker', type: 'Sick leave', dates: '19 Dec, 2026', days: '1 day', initials: 'PB', color: 'peach' },
+  { name: 'Demi Wilkinson', type: 'Early departure', dates: '19 Dec, 2026 · 3:30 PM', days: 'Permission', initials: 'DW', color: 'blue' },
+];
+const wellness = [
+  { label: 'Daily steps', value: '7,240', target: '8,000 steps', pct: 90, icon: Footprints, tone: 'green' },
+  { label: 'Sleep', value: '7h 20m', target: '8 hours', pct: 92, icon: Moon, tone: 'violet' },
+  { label: 'Water intake', value: '1.8 L', target: '2.5 litres', pct: 72, icon: Droplets, tone: 'blue' },
+  { label: 'Workouts', value: '32 min', target: '30 minutes', pct: 100, icon: Dumbbell, tone: 'orange' },
+];
+const tabs = ['All', 'Pending', 'Approved', 'Declined'];
+
+function Avatar({ initials, color = 'lilac', size = '' }) {
+  return <span className={`avatar ${color} ${size}`}>{initials}</span>;
+}
+function Capsule({ children, active, onClick }) {
+  return <button className={`capsule ${active ? 'active' : ''}`} onClick={onClick}>{children}</button>;
+}
+function StatCard({ label, value, note, trend, icon: Icon, tint }) {
+  return <div className="stat-card">
+    <div className="stat-top"><span>{label}</span><span className={`stat-icon ${tint}`}><Icon size={17}/></span></div>
+    <div className="stat-value">{value}</div>
+    <div className="stat-note"><span className="trend"><ArrowUpRight size={13}/>{trend}</span><span>{note}</span></div>
+  </div>;
+}
+function SectionTitle({ title, subtitle, action }) {
+  return <div className="section-title"><div><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>{action}</div>;
+}
+
+export default function App() {
+  const [active, setActive] = useState('Overview');
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState('All');
+  const [checkedIn, setCheckedIn] = useState(true);
+  const [toast, setToast] = useState('');
+  const [approved, setApproved] = useState([]);
+  const [selectedRange, setSelectedRange] = useState('This week');
+  const [showProfile, setShowProfile] = useState(false);
+
+  const notify = (message) => { setToast(message); window.setTimeout(() => setToast(''), 2600); };
+  const filteredPeople = useMemo(() => people.filter(p => (p.name + p.role + p.team).toLowerCase().includes(query.toLowerCase())), [query]);
+
+  const sidebar = <aside className={`sidebar ${mobileOpen ? 'open' : ''}`}>
+    <div className="brand"><div className="brand-mark"><Waves size={21}/></div><span>peopleflow</span><button className="mobile-close" onClick={() => setMobileOpen(false)}><X size={18}/></button></div>
+    <div className="workspace"><div className="workspace-logo"><Building2 size={17}/></div><div><strong>Acme Studio</strong><small>Workspace</small></div><ChevronDown size={15} className="muted-icon"/></div>
+    <div className="nav-label">WORKSPACE</div>
+    <nav>{nav.map(item => { const Icon = item.icon; return <button key={item.label} className={`nav-item ${active === item.label ? 'selected' : ''}`} onClick={() => { setActive(item.label); setMobileOpen(false); }}><Icon size={18}/><span>{item.label}</span>{item.count && <small className="nav-count">{item.count}</small>}</button>; })}</nav>
+    <div className="nav-label manage-label">MANAGE</div>
+    <nav>
+      <button className={`nav-item ${active === 'Announcements' ? 'selected' : ''}`} onClick={() => setActive('Announcements')}><Bell size={18}/><span>Announcements</span></button>
+      <button className={`nav-item ${active === 'Settings' ? 'selected' : ''}`} onClick={() => setActive('Settings')}><Settings size={18}/><span>Settings</span></button>
+    </nav>
+    <div className="sidebar-bottom">
+      <div className="help-card"><div className="help-icon"><CircleHelp size={17}/></div><strong>Need a hand?</strong><p>Visit our help centre for quick answers.</p><button onClick={() => notify('Help centre is coming soon')}>Get support <ArrowRight size={13}/></button></div>
+      <button className="profile-switch" onClick={() => setShowProfile(!showProfile)}><Avatar initials="JD" color="green" /><span><strong>Jamie Doe</strong><small>HR Administrator</small></span><MoreHorizontal size={18}/></button>
+      {showProfile && <div className="profile-menu"><button onClick={() => notify('Profile settings opened')}>My profile</button><button onClick={() => notify('You are signed out in this demo')}>Sign out</button></div>}
+    </div>
+  </aside>;
+
+  const header = <header className="topbar">
+    <div className="top-left"><button className="menu-toggle" onClick={() => setMobileOpen(true)}><Menu size={20}/></button><div className="breadcrumbs">Workspace <ChevronRight size={14}/> <strong>{active}</strong></div></div>
+    <div className="top-actions"><div className="search-box"><Search size={16}/><input placeholder="Search anything..." value={query} onChange={e => setQuery(e.target.value)}/><kbd>⌘ K</kbd></div><button className="icon-button notification" onClick={() => notify('You’re all caught up!')}><Bell size={18}/><i/></button><span className="top-divider"/><button className="top-user" onClick={() => setShowProfile(!showProfile)}><Avatar initials="JD" color="green"/><ChevronDown size={14}/></button></div>
+  </header>;
+
+  const overview = <div className="page-content">
+    <div className="welcome-row"><div><div className="eyebrow"><Sun size={14}/> THURSDAY, DECEMBER 17, 2026</div><h1>Good morning, Jamie <span>✦</span></h1><p>Here’s what’s happening with your team today.</p></div><button className="button primary" onClick={() => notify('Invite employee flow opened')}><Plus size={16}/> Add employee</button></div>
+    <div className="stats-grid">
+      <StatCard label="Total employees" value="248" trend="+12.5%" note="vs last month" icon={Users} tint="mint"/>
+      <StatCard label="Present today" value="219" trend="+4.2%" note="vs yesterday" icon={CalendarCheck} tint="blue"/>
+      <StatCard label="On leave" value="18" trend="2.1%" note="of total workforce" icon={Sun} tint="peach"/>
+      <StatCard label="Pending requests" value="14" trend="Needs attention" note="across your teams" icon={Clock3} tint="violet"/>
+    </div>
+    <div className="main-grid">
+      <section className="panel attendance-panel">
+        <SectionTitle title="Attendance overview" subtitle="A quick look at today's team attendance" action={<button className="text-button" onClick={() => setActive('Attendance')}>View report <ArrowRight size={14}/></button>}/>
+        <div className="attendance-summary"><div className="donut-wrap"><div className="donut"><div><strong>88.3%</strong><small>Attendance</small></div></div></div><div className="attendance-legend"><div><i className="dot green-dot"/><span>Present</span><strong>219</strong></div><div><i className="dot yellow-dot"/><span>On leave</span><strong>18</strong></div><div><i className="dot grey-dot"/><span>Absent</span><strong>11</strong></div></div></div>
+        <div className="chart-caption"><span><TrendingUp size={14}/> Attendance trend</span><div className="capsule-group">{['Week','Month'].map(x => <Capsule key={x} active={selectedRange === (x === 'Week' ? 'This week' : 'This month')} onClick={() => setSelectedRange(x === 'Week' ? 'This week' : 'This month')}>{x}</Capsule>)}</div></div>
+        <div className="bar-chart">{[68,82,74,93,85,98,78].map((v,i)=><div className="bar-col" key={i}><div className="bar-track"><div className={i===3?'bar-fill highlight':'bar-fill'} style={{height:`${v}%`}}/></div><small>{['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][i]}</small></div>)}</div>
+      </section>
+      <section className="panel requests-panel">
+        <SectionTitle title="Needs your attention" subtitle="Requests waiting for review" action={<span className="count-pill">4 new</span>}/>
+        <div className="request-list">{requests.map((r,i)=><div className="request-row" key={r.name}><Avatar initials={r.initials} color={r.color}/><div className="request-info"><strong>{r.name}</strong><span>{r.type} · {r.dates}</span></div><div className="request-actions"><button className="approve-btn" onClick={()=>{setApproved([...approved,r.name]);notify(`${r.name}'s request approved`);}} aria-label="Approve request"><Check size={15}/></button><button className="more-btn" onClick={()=>notify(`Opened request from ${r.name}`)}><MoreHorizontal size={17}/></button></div></div>)}</div>
+        <button className="panel-footer-link" onClick={()=>setActive('Time off')}>Review all requests <ArrowRight size={14}/></button>
+      </section>
+    </div>
+    <div className="bottom-grid">
+      <section className="panel people-panel">
+        <SectionTitle title="Your people" subtitle="A snapshot of your growing team" action={<button className="text-button" onClick={()=>setActive('People')}>View directory <ArrowRight size={14}/></button>}/>
+        <div className="table-wrap"><table><thead><tr><th>EMPLOYEE</th><th>TEAM</th><th>STATUS</th><th/></tr></thead><tbody>{filteredPeople.slice(0,4).map(p=><tr key={p.name}><td><div className="person-cell"><Avatar initials={p.initials} color={p.color}/><div><strong>{p.name}</strong><small>{p.role}</small></div></div></td><td>{p.team}</td><td><span className={`status ${p.status==='Present'?'success':p.status==='On leave'?'warning':'info'}`}>{p.status}</span></td><td><button className="more-btn" onClick={()=>notify(`Viewing ${p.name}`)}><MoreHorizontal size={17}/></button></td></tr>)}</tbody></table></div>
+      </section>
+      <section className="panel wellness-panel">
+        <SectionTitle title="Team wellness" subtitle="Weekly participation" action={<button className="text-button" onClick={()=>setActive('Wellness')}>Explore <ArrowRight size={14}/></button>}/>
+        <div className="wellness-score"><div className="score-ring"><strong>76</strong><small>/ 100</small></div><div><strong>Looking good!</strong><p>Your team is building healthy habits. Keep it going.</p><span className="trend"><ArrowUpRight size={13}/> 8% this week</span></div></div>
+        <div className="mini-metrics"><div><Footprints size={15}/><span>Steps goal</span><strong>82%</strong></div><div><Moon size={15}/><span>Sleep goal</span><strong>71%</strong></div><div><Droplets size={15}/><span>Water goal</span><strong>68%</strong></div></div>
+      </section>
+    </div>
+    <div className="demo-note"><ShieldCheck size={14}/> Preview workspace · Sample data for demonstration</div>
+  </div>;
+
+  const peoplePage = <div className="page-content">
+    <SectionTitle title="People" subtitle="Manage your people, teams and employee information." action={<button className="button primary" onClick={()=>notify('New employee form opened')}><Plus size={16}/> Add employee</button>}/>
+    <div className="toolbar panel"><div className="search-box inline-search"><Search size={16}/><input placeholder="Search employees..." value={query} onChange={e=>setQuery(e.target.value)}/></div><button className="button secondary" onClick={()=>notify('Filters opened')}><Filter size={15}/> Filters</button><button className="button secondary" onClick={()=>notify('Export prepared')}><Download size={15}/> Export</button></div>
+    <div className="panel directory-panel"><div className="table-wrap"><table><thead><tr><th>EMPLOYEE</th><th>TEAM</th><th>DESIGNATION</th><th>STATUS</th><th/></tr></thead><tbody>{filteredPeople.map(p=><tr key={p.name}><td><div className="person-cell"><Avatar initials={p.initials} color={p.color}/><div><strong>{p.name}</strong><small>{p.name.toLowerCase().replace(' ','.')}@acme.example</small></div></div></td><td>{p.team}</td><td>{p.role}</td><td><span className={`status ${p.status==='Present'?'success':p.status==='On leave'?'warning':'info'}`}>{p.status}</span></td><td><button className="more-btn" onClick={()=>notify(`Opened ${p.name}'s profile')}><MoreHorizontal size={17}/></button></td></tr>)}</tbody></table></div><div className="pagination"><span>Showing {filteredPeople.length} of 248 employees</span><div><button disabled><ChevronLeft size={15}/></button><button className="page-active">1</button><button>2</button><button>3</button><button><ChevronRight size={15}/></button></div></div></div>
+  </div>;
+
+  const attendancePage = <div className="page-content">
+    <SectionTitle title="Attendance" subtitle="Keep track of working hours and daily attendance." action={<button className="button secondary" onClick={()=>notify('Attendance report exported')}><Download size={15}/> Export report</button>}/>
+    <div className="stats-grid three"><StatCard label="Present today" value="219" trend="+4.2%" note="vs yesterday" icon={CalendarCheck} tint="mint"/><StatCard label="Late arrivals" value="8" trend="-2.4%" note="vs last week" icon={Clock3} tint="peach"/><StatCard label="Avg. work hours" value="7h 42m" trend="+3.1%" note="this month" icon={Activity} tint="blue"/></div>
+    <div className="panel attendance-live"><div><span className="eyebrow">YOUR ATTENDANCE · TODAY</span><h2>{checkedIn?'You’re checked in':'You’re currently checked out'}</h2><p>{checkedIn?'Your workday is in progress. Remember to check out when you finish.':'Start your workday by checking in.'}</p></div><div className="live-time"><Clock3 size={18}/><strong>{checkedIn?'09:04 AM':'— — : — —'}</strong><small>{checkedIn?'Checked in today':'No active session'}</small></div><button className={`button ${checkedIn?'secondary':'primary'}`} onClick={()=>{setCheckedIn(!checkedIn);notify(checkedIn?'You have checked out':'You have checked in');}}>{checkedIn?'Check out':'Check in'} <ArrowRight size={15}/></button></div>
+    <section className="panel"><SectionTitle title="Daily records" subtitle="Attendance records for your team" action={<div className="capsule-group"><Capsule active>Today</Capsule><Capsule>Yesterday</Capsule><Capsule>This week</Capsule></div>}/><div className="table-wrap"><table><thead><tr><th>EMPLOYEE</th><th>CHECK IN</th><th>CHECK OUT</th><th>WORK HOURS</th><th>STATUS</th></tr></thead><tbody>{people.map((p,i)=><tr key={p.name}><td><div className="person-cell"><Avatar initials={p.initials} color={p.color}/><div><strong>{p.name}</strong><small>{p.team}</small></div></div></td><td>{i===2?'—':'09:0'+i+' AM'}</td><td>{i===2?'—':i===0?'05:42 PM':'06:0'+i+' PM'}</td><td>{i===2?'—':'7h 4'+i+'m'}</td><td><span className={`status ${i===2?'warning':'success'}`}>{i===2?'On leave':'Present'}</span></td></tr>)}</tbody></table></div></section>
+  </div>;
+
+  const timeOffPage = <div className="page-content"><SectionTitle title="Time off" subtitle="Review requests and keep leave policies moving." action={<button className="button primary" onClick={()=>notify('Leave policy editor opened')}><Plus size={16}/> Leave policy</button>}/><div className="stats-grid three"><StatCard label="Pending requests" value="14" trend="4 new" note="need review" icon={Clock3} tint="peach"/><StatCard label="Approved this month" value="32" trend="+8.1%" note="vs last month" icon={CheckCheck} tint="mint"/><StatCard label="Average balance" value="12.5 days" trend="Healthy" note="across employees" icon={Wallet} tint="blue"/></div><div className="panel"><div className="request-tabs">{tabs.map(t=><Capsule key={t} active={filter===t} onClick={()=>setFilter(t)}>{t}{t==='Pending'&&<span className="tab-count">14</span>}</Capsule>)}</div>{requests.map((r,i)=><div className="full-request" key={r.name}><Avatar initials={r.initials} color={r.color}/><div className="request-info"><strong>{r.name}</strong><span>{r.type} · {r.dates}</span></div><span className="request-days">{r.days}</span><span className={`status ${approved.includes(r.name)?'success':'warning'}`}>{approved.includes(r.name)?'Approved':'Pending'}</span><div className="row-actions"><button className="button tiny secondary" onClick={()=>notify('Request details opened')}>Details</button><button className="button tiny primary" onClick={()=>{setApproved([...approved,r.name]);notify('Request approved');}}>Approve</button></div></div>)}</div></div>;
+
+  const wellnessPage = <div className="page-content"><SectionTitle title="Wellness" subtitle="Build healthier habits with a happier, more balanced team." action={<button className="button secondary" onClick={()=>notify('Wellness report exported')}><Download size={15}/> Export</button>}/><div className="wellness-hero"><div><span className="eyebrow light">TEAM WELLNESS SCORE</span><h2>Small steps, <em>big impact.</em></h2><p>Your team's wellness participation is up 8% this week. Keep the momentum going.</p><button className="button light-button" onClick={()=>notify('Challenge creation opened')}><Sparkles size={15}/> Create a challenge</button></div><div className="hero-score"><div className="hero-ring"><strong>76</strong><small>out of 100</small></div></div></div><div className="wellness-grid">{wellness.map(m=>{const Icon=m.icon;return <div className="wellness-metric panel" key={m.label}><div className="metric-head"><span className={`metric-icon ${m.tone}`}><Icon size={18}/></span><MoreHorizontal size={18}/></div><span className="metric-label">{m.label}</span><strong className="metric-value">{m.value}</strong><span className="metric-target">Goal: {m.target}</span><div className="progress-track"><div className={`progress-fill ${m.tone}`} style={{width:`${m.pct}%`}}/></div><div className="metric-bottom"><span>{m.pct}% completed</span><span className="source-tag">Mixed data</span></div></div>})}</div><div className="panel challenge-card"><div><span className="eyebrow">TEAM CHALLENGE · 7 DAYS LEFT</span><h3>Move more, feel better</h3><p>Join your colleagues in reaching 8,000 steps a day. Every step counts.</p><div className="challenge-meta"><span><Users size={14}/> 86 participants</span><span><Award size={14}/> 120 points</span></div></div><div className="challenge-progress"><strong>68%</strong><div className="progress-track"><div className="progress-fill green" style={{width:'68%'}}/></div><small>Overall completion</small><button className="text-button" onClick={()=>notify('Challenge details opened')}>View challenge <ArrowRight size={14}/></button></div></div></div>;
+
+  const recognitionPage = <div className="page-content"><SectionTitle title="Recognition" subtitle="Celebrate the people who make your workplace better." action={<button className="button primary" onClick={()=>notify('Award configuration opened')}><Plus size={16}/> Configure awards</button>}/><div className="award-grid"><div className="award-card silver"><div className="award-gem">✧</div><span>SILVER</span><strong>250 pts</strong><small>Getting started</small></div><div className="award-card gold"><div className="award-gem">✦</div><span>GOLD</span><strong>500 pts</strong><small>Building momentum</small></div><div className="award-card diamond"><div className="award-gem">◇</div><span>DIAMOND</span><strong>1,000 pts</strong><small>Leading the way</small></div></div><div className="panel"><SectionTitle title="Recent recognition" subtitle="Latest awards across your company"/>{people.slice(0,4).map((p,i)=><div className="full-request" key={p.name}><Avatar initials={p.initials} color={p.color}/><div className="request-info"><strong>{p.name}</strong><span>{['7-day wellness streak','Perfect attendance','Team challenge champion','Wellness milestone'][i]}</span></div><span className={`award-chip ${i===2?'gold-chip':'silver-chip'}`}>{i===2?'Gold':'Silver'} award</span><span className="muted-text">+{[250,180,500,250][i]} pts</span></div>)}</div></div>;
+
+  const reportsPage = <div className="page-content"><SectionTitle title="Reports" subtitle="Understand trends across your people operations." action={<button className="button secondary" onClick={()=>notify('Report export prepared')}><Download size={15}/> Export report</button>}/><div className="report-grid">{[{icon:CalendarCheck,title:'Attendance report',desc:'Daily presence, working hours and punctuality.',tag:'Updated today'},{icon:CalendarDays,title:'Leave report',desc:'Leave balances, usage and upcoming absences.',tag:'Updated today'},{icon:HeartPulse,title:'Wellness report',desc:'Goal completion, engagement and challenge results.',tag:'Updated yesterday'},{icon:Award,title:'Recognition report',desc:'Award distribution, points and eligibility.',tag:'Updated yesterday'}].map((r,i)=>{const Icon=r.icon;return <div className="panel report-card" key={r.title}><span className="report-icon"><Icon size={19}/></span><h3>{r.title}</h3><p>{r.desc}</p><div><small>{r.tag}</small><button className="text-button" onClick={()=>notify(`${r.title} opened`)}>Open report <ArrowRight size={14}/></button></div></div>})}</div></div>;
+
+  const genericPage = <div className="page-content"><SectionTitle title={active} subtitle={active==='Settings'?'Manage your workspace preferences and company settings.':`Keep your ${active.toLowerCase()} organized in one place.`} action={<button className="button primary" onClick={()=>notify(`Create ${active.toLowerCase()} flow opened')}><Plus size={16}/> Create new</button>}/><div className="panel placeholder-panel"><div className="placeholder-icon"><Command size={24}/></div><h3>{active} workspace</h3><p>This section is part of the product plan. Its detailed workflows will be connected to the API as the modules are implemented.</p><button className="button secondary" onClick={()=>notify('You are viewing the UI preview')}>Explore workspace <ArrowRight size={15}/></button></div></div>;
+
+  const page = active==='Overview'?overview:active==='People'?peoplePage:active==='Attendance'?attendancePage:active==='Time off'?timeOffPage:active==='Wellness'?wellnessPage:active==='Recognition'?recognitionPage:active==='Reports'?reportsPage:genericPage;
+
+  return <div className="app-shell">{sidebar}{mobileOpen&&<button className="scrim" onClick={()=>setMobileOpen(false)} aria-label="Close menu"/>}<main className="main-area">{header}{page}</main>{toast&&<div className="toast"><CircleCheck size={17}/>{toast}</div>}</div>;
+}
