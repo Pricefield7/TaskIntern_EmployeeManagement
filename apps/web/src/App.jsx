@@ -91,6 +91,11 @@ export default function App() {
   const [approved, setApproved] = useState([]);
   const [selectedRange, setSelectedRange] = useState('This week');
   const [showProfile, setShowProfile] = useState(false);
+  const [employees, setEmployees] = useState([]);
+  const [peopleLoading, setPeopleLoading] = useState(false);
+  const [showEmployeeForm, setShowEmployeeForm] = useState(false);
+  const [employeeSaving, setEmployeeSaving] = useState(false);
+  const [employeeForm, setEmployeeForm] = useState({ full_name: '', email: '', temporary_password: '', role: 'employee', department: '', designation: '' });
 
   const notify = (message) => { setToast(message); window.setTimeout(() => setToast(''), 2600); };
   useEffect(() => {
@@ -106,14 +111,34 @@ export default function App() {
     }).catch(() => {});
   }, [currentUser]);
   const handleLogin = async (email, password) => setCurrentUser(await signIn(email, password));
-  const handleLogout = () => { authStore.clear(); setCurrentUser(null); setCheckedIn(false); };
-  const filteredPeople = useMemo(() => people.filter(p => (p.name + p.role + p.team).toLowerCase().includes(query.toLowerCase())), [query]);
+  const handleLogout = () => { authStore.clear(); setCurrentUser(null); setCheckedIn(false); setEmployees([]); };
+  const canManagePeople = ['hr', 'company_admin'].includes(currentUser?.role);
+  const canViewPeople = ['manager', 'hr', 'company_admin'].includes(currentUser?.role);
+  const loadEmployees = async () => {
+    if (!canViewPeople) return;
+    setPeopleLoading(true);
+    try { setEmployees(await apiRequest('/employees?search=' + encodeURIComponent(query))); }
+    catch (err) { notify(err.message); }
+    finally { setPeopleLoading(false); }
+  };
+  useEffect(() => { if (currentUser && canViewPeople && (active === 'People' || active === 'Overview')) loadEmployees(); }, [currentUser, active, query]);
+  const saveEmployee = async (event) => {
+    event.preventDefault(); setEmployeeSaving(true);
+    try {
+      await apiRequest('/employees', { method: 'POST', body: JSON.stringify({ ...employeeForm, department: employeeForm.department.trim() || null, designation: employeeForm.designation.trim() || null }) });
+      setEmployeeForm({ full_name: '', email: '', temporary_password: '', role: 'employee', department: '', designation: '' });
+      setShowEmployeeForm(false); await loadEmployees(); notify('Employee added to your workspace');
+    } catch (err) { notify(err.message); }
+    finally { setEmployeeSaving(false); }
+  };
+  const filteredPeople = useMemo(() => employees.map(e => ({ id:e.id, name:e.full_name, email:e.email, role:e.designation || e.role, team:e.department || 'Unassigned', status:e.is_active?'Active':'Inactive', initials:e.full_name.split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase(), color:'mint' })), [employees]);
+  const visibleNav = nav.filter(item => item.label !== 'People' || canViewPeople);
 
   const sidebar = <aside className={`sidebar ${mobileOpen ? 'open' : ''}`}>
     <div className="brand"><div className="brand-mark"><Waves size={21}/></div><span>peopleflow</span><button className="mobile-close" onClick={() => setMobileOpen(false)}><X size={18}/></button></div>
     <div className="workspace"><div className="workspace-logo"><Building2 size={17}/></div><div><strong>Acme Studio</strong><small>Workspace</small></div><ChevronDown size={15} className="muted-icon"/></div>
     <div className="nav-label">WORKSPACE</div>
-    <nav>{nav.map(item => { const Icon = item.icon; return <button key={item.label} className={`nav-item ${active === item.label ? 'selected' : ''}`} onClick={() => { setActive(item.label); setMobileOpen(false); }}><Icon size={18}/><span>{item.label}</span>{item.count && <small className="nav-count">{item.count}</small>}</button>; })}</nav>
+    <nav>{visibleNav.map(item => { const Icon = item.icon; return <button key={item.label} className={`nav-item ${active === item.label ? 'selected' : ''}`} onClick={() => { setActive(item.label); setMobileOpen(false); }}><Icon size={18}/><span>{item.label}</span>{item.count && <small className="nav-count">{item.count}</small>}</button>; })}</nav>
     <div className="nav-label manage-label">MANAGE</div>
     <nav>
       <button className={`nav-item ${active === 'Announcements' ? 'selected' : ''}`} onClick={() => setActive('Announcements')}><Bell size={18}/><span>Announcements</span></button>
@@ -132,7 +157,7 @@ export default function App() {
   </header>;
 
   const overview = <div className="page-content">
-    <div className="welcome-row"><div><div className="eyebrow"><Sun size={14}/> THURSDAY, DECEMBER 17, 2026</div><h1>Good morning, Jamie <span>✦</span></h1><p>Here’s what’s happening with your team today.</p></div><button className="button primary" onClick={() => notify('Invite employee flow opened')}><Plus size={16}/> Add employee</button></div>
+    <div className="welcome-row"><div><div className="eyebrow"><Sun size={14}/> THURSDAY, DECEMBER 17, 2026</div><h1>Good morning, Jamie <span>✦</span></h1><p>Here’s what’s happening with your team today.</p></div>{canManagePeople && <button className="button primary" onClick={() => setShowEmployeeForm(true)}><Plus size={16}/> Add employee</button>}</div>
     <div className="stats-grid">
       <StatCard label="Total employees" value="248" trend="+12.5%" note="vs last month" icon={Users} tint="mint"/>
       <StatCard label="Present today" value="219" trend="+4.2%" note="vs yesterday" icon={CalendarCheck} tint="blue"/>
@@ -167,9 +192,9 @@ export default function App() {
   </div>;
 
   const peoplePage = <div className="page-content">
-    <SectionTitle title="People" subtitle="Manage your people, teams and employee information." action={<button className="button primary" onClick={()=>notify('New employee form opened')}><Plus size={16}/> Add employee</button>}/>
+    <SectionTitle title="People" subtitle="Manage your people, teams and employee information." action={canManagePeople && <button className="button primary" onClick={()=>setShowEmployeeForm(true)}><Plus size={16}/> Add employee</button>}/>
     <div className="toolbar panel"><div className="search-box inline-search"><Search size={16}/><input placeholder="Search employees..." value={query} onChange={e=>setQuery(e.target.value)}/></div><button className="button secondary" onClick={()=>notify('Filters opened')}><Filter size={15}/> Filters</button><button className="button secondary" onClick={()=>notify('Export prepared')}><Download size={15}/> Export</button></div>
-    <div className="panel directory-panel"><div className="table-wrap"><table><thead><tr><th>EMPLOYEE</th><th>TEAM</th><th>DESIGNATION</th><th>STATUS</th><th/></tr></thead><tbody>{filteredPeople.map(p=><tr key={p.name}><td><div className="person-cell"><Avatar initials={p.initials} color={p.color}/><div><strong>{p.name}</strong><small>{p.name.toLowerCase().replace(' ','.')}@acme.example</small></div></div></td><td>{p.team}</td><td>{p.role}</td><td><span className={`status ${p.status==='Present'?'success':p.status==='On leave'?'warning':'info'}`}>{p.status}</span></td><td><button className="more-btn" onClick={()=>notify(`Opened ${p.name}'s profile`)}><MoreHorizontal size={17}/></button></td></tr>)}</tbody></table></div><div className="pagination"><span>Showing {filteredPeople.length} of 248 employees</span><div><button disabled><ChevronLeft size={15}/></button><button className="page-active">1</button><button>2</button><button>3</button><button><ChevronRight size={15}/></button></div></div></div>
+    <div className="panel directory-panel"><div className="table-wrap"><table><thead><tr><th>EMPLOYEE</th><th>TEAM</th><th>DESIGNATION</th><th>STATUS</th><th/></tr></thead><tbody>{filteredPeople.map(p=><tr key={p.id}><td><div className="person-cell"><Avatar initials={p.initials} color={p.color}/><div><strong>{p.name}</strong><small>{p.email}</small></div></div></td><td>{p.team}</td><td>{p.role}</td><td><span className={`status ${p.status==='Present'?'success':p.status==='On leave'?'warning':'info'}`}>{p.status}</span></td><td><button className="more-btn" onClick={()=>notify(`Opened ${p.name}'s profile`)}><MoreHorizontal size={17}/></button></td></tr>)}</tbody></table></div><div className="pagination"><span>{peopleLoading ? 'Loading people…' : 'Showing ' + filteredPeople.length + ' employees'}</span><div><button disabled><ChevronLeft size={15}/></button><button className="page-active">1</button><button>2</button><button>3</button><button><ChevronRight size={15}/></button></div></div></div>
   </div>;
 
   const attendancePage = <div className="page-content">
@@ -193,5 +218,15 @@ export default function App() {
 
   if (authLoading) return <div className="auth-loading">Loading your workspace…</div>;
   if (!currentUser) return <LoginScreen onLogin={handleLogin}/>;
-  return <div className="app-shell">{sidebar}{mobileOpen&&<button className="scrim" onClick={()=>setMobileOpen(false)} aria-label="Close menu"/>}<main className="main-area">{header}{page}</main>{toast&&<div className="toast"><CircleCheck size={17}/>{toast}</div>}</div>;
+  return <div className="app-shell">{sidebar}{mobileOpen&&<button className="scrim" onClick={()=>setMobileOpen(false)} aria-label="Close menu"/>}<main className="main-area">{header}{page}</main>
+    {showEmployeeForm && <div className="employee-modal-backdrop" onClick={()=>setShowEmployeeForm(false)}><form className="employee-modal" onSubmit={saveEmployee} onClick={e=>e.stopPropagation()}>
+      <div className="employee-modal-head"><div><h2>Add employee</h2><p>Create a secure workspace account.</p></div><button type="button" onClick={()=>setShowEmployeeForm(false)} aria-label="Close"><X size={18}/></button></div>
+      <label>Full name<input required minLength={2} maxLength={160} value={employeeForm.full_name} onChange={e=>setEmployeeForm({...employeeForm,full_name:e.target.value})}/></label>
+      <label>Work email<input required type="email" value={employeeForm.email} onChange={e=>setEmployeeForm({...employeeForm,email:e.target.value})}/></label>
+      <label>Temporary password<input required type="password" minLength={12} value={employeeForm.temporary_password} onChange={e=>setEmployeeForm({...employeeForm,temporary_password:e.target.value})} placeholder="At least 12 characters"/></label>
+      <div className="employee-modal-grid"><label>Role<select value={employeeForm.role} onChange={e=>setEmployeeForm({...employeeForm,role:e.target.value})}><option value="employee">Employee</option><option value="manager">Manager</option><option value="hr">HR</option></select></label><label>Department<input value={employeeForm.department} onChange={e=>setEmployeeForm({...employeeForm,department:e.target.value})}/></label></div>
+      <label>Designation<input value={employeeForm.designation} onChange={e=>setEmployeeForm({...employeeForm,designation:e.target.value})}/></label>
+      <div className="employee-modal-actions"><button type="button" className="button secondary" onClick={()=>setShowEmployeeForm(false)}>Cancel</button><button className="button primary" disabled={employeeSaving}>{employeeSaving?"Saving…":"Add employee"} <ArrowRight size={15}/></button></div>
+    </form></div>}
+    {toast&&<div className="toast"><CircleCheck size={17}/>{toast}</div>}</div>;
 }
