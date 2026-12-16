@@ -24,7 +24,7 @@ This checklist separates code that exists from work that still requires implemen
 
 - [ ] Add refresh-token rotation, revocation and logout endpoint.
 - [ ] Add authentication rate limiting, password reset/invitation delivery and account recovery.
-- [ ] Add manager assignment UI and enforce manager-to-direct-report approval scope.
+- [x] Assign employees to managers and scope manager directory, attendance, leave and permission review to direct reports.
 - [ ] Add leave balances, accruals, holidays and policy-based balance validation.
 - [ ] Add company attendance policy and configurable timezone/shift rules.
 - [ ] Add wellness analytics and challenge/participation/check-in modules.
