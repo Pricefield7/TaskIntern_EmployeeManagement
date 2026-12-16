@@ -51,7 +51,7 @@ def test_hr_can_create_employee_and_password_is_hashed(client, test_db):
         headers=auth_header(hr),
         json={
             "full_name": "Alex Morgan",
-            "email": "Alex@Alpha.Test",
+            "email": "alex@alpha.example",
             "temporary_password": "A-long-temporary-password-123",
             "role": "employee",
             "department": "Engineering",
