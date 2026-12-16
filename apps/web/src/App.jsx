@@ -107,6 +107,11 @@ export default function App() {
   const [showPermissionForm, setShowPermissionForm] = useState(false);
   const [permissionSaving, setPermissionSaving] = useState(false);
   const [permissionForm, setPermissionForm] = useState({ request_type: 'late_arrival', request_date: '', start_time: '', end_time: '', reason: '' });
+  const [wellnessGoals, setWellnessGoals] = useState([]);
+  const [wellnessEntries, setWellnessEntries] = useState([]);
+  const [showMetricForm, setShowMetricForm] = useState(false);
+  const [metricSaving, setMetricSaving] = useState(false);
+  const [metricForm, setMetricForm] = useState({metric:'steps',value:'',unit:'steps',recorded_at:new Date().toISOString().slice(0,16)});
   const [myAwards, setMyAwards] = useState([]);
   const [awardTiers, setAwardTiers] = useState([]);
   const [awardRules, setAwardRules] = useState([]);
@@ -180,6 +185,18 @@ export default function App() {
   const decideLeave = async (id, decision) => {
     try { await apiRequest('/leave-requests/'+id+'/decision',{method:'POST',body:JSON.stringify({status:decision})}); await loadLeave(); notify('Leave request '+decision); }
     catch(err) { notify(err.message); }
+  };
+  const loadWellness = async () => {
+    const [goals,entries] = await Promise.all([apiRequest('/wellness/goals'),apiRequest('/wellness/entries/me')]);
+    setWellnessGoals(goals); setWellnessEntries(entries);
+  };
+  useEffect(() => { if (currentUser && active === 'Wellness') loadWellness().catch(err=>notify(err.message)); }, [currentUser, active]);
+  const saveMetric = async event => {
+    event.preventDefault(); setMetricSaving(true);
+    try { await apiRequest('/wellness/entries',{method:'POST',body:JSON.stringify({...metricForm,value:Number(metricForm.value),recorded_at:new Date(metricForm.recorded_at).toISOString(),source:'manual'})});
+      setShowMetricForm(false); setMetricForm({metric:'steps',value:'',unit:'steps',recorded_at:new Date().toISOString().slice(0,16)});
+      await loadWellness(); notify('Wellness entry saved');
+    } catch(err) { notify(err.message); } finally { setMetricSaving(false); }
   };
   const loadAwards = async () => {
     const awards = await apiRequest('/awards/me');
@@ -302,8 +319,17 @@ export default function App() {
       <div className="employee-modal-actions"><button type="button" className="button secondary" onClick={()=>setShowLeaveForm(false)}>Cancel</button><button className="button primary" disabled={leaveSaving}>{leaveSaving?'Submitting…':'Submit request'} <ArrowRight size={15}/></button></div>
     </form></div>}</div>;
 
-  const wellnessPage = <div className="page-content"><SectionTitle title="Wellness" subtitle="Build healthier habits with a happier, more balanced team." action={<button className="button secondary" onClick={()=>notify('Wellness report exported')}><Download size={15}/> Export</button>}/><div className="wellness-hero"><div><span className="eyebrow light">TEAM WELLNESS SCORE</span><h2>Small steps, <em>big impact.</em></h2><p>Your team's wellness participation is up 8% this week. Keep the momentum going.</p><button className="button light-button" onClick={()=>notify('Challenge creation opened')}><Sparkles size={15}/> Create a challenge</button></div><div className="hero-score"><div className="hero-ring"><strong>76</strong><small>out of 100</small></div></div></div><div className="wellness-grid">{wellness.map(m=>{const Icon=m.icon;return <div className="wellness-metric panel" key={m.label}><div className="metric-head"><span className={`metric-icon ${m.tone}`}><Icon size={18}/></span><MoreHorizontal size={18}/></div><span className="metric-label">{m.label}</span><strong className="metric-value">{m.value}</strong><span className="metric-target">Goal: {m.target}</span><div className="progress-track"><div className={`progress-fill ${m.tone}`} style={{width:`${m.pct}%`}}/></div><div className="metric-bottom"><span>{m.pct}% completed</span><span className="source-tag">Mixed data</span></div></div>})}</div><div className="panel challenge-card"><div><span className="eyebrow">TEAM CHALLENGE · 7 DAYS LEFT</span><h3>Move more, feel better</h3><p>Join your colleagues in reaching 8,000 steps a day. Every step counts.</p><div className="challenge-meta"><span><Users size={14}/> 86 participants</span><span><Award size={14}/> 120 points</span></div></div><div className="challenge-progress"><strong>68%</strong><div className="progress-track"><div className="progress-fill green" style={{width:'68%'}}/></div><small>Overall completion</small><button className="text-button" onClick={()=>notify('Challenge details opened')}>View challenge <ArrowRight size={14}/></button></div></div></div>;
-
+  const wellnessPage = <div className="page-content">
+    <SectionTitle title="Wellness" subtitle="Track your habits and make progress towards your active goals." action={<button className="button primary" onClick={()=>setShowMetricForm(true)}><Plus size={16}/> Log a metric</button>}/>
+    <div className="wellness-grid">{wellnessGoals.map(goal=>{const entry=wellnessEntries.find(item=>item.metric===goal.metric);const current=entry?Number(entry.value):0;const target=Number(goal.target_value)||1;const pct=Math.min(100,Math.round(current/target*100));return <div className="wellness-metric panel" key={goal.id}><div className="metric-head"><span className="metric-icon green"><HeartPulse size={18}/></span><span className="source-tag">{goal.scope}</span></div><span className="metric-label">{goal.metric}</span><strong className="metric-value">{entry?entry.value+" "+entry.unit:"No entry yet"}</strong><span className="metric-target">Goal: {goal.target_value} {goal.unit} · {goal.period}</span><div className="progress-track"><div className="progress-fill green" style={{width:pct+"%"}}/></div><div className="metric-bottom"><span>{pct}% completed</span><span className="source-tag">{entry?.source||"Waiting for data"}</span></div></div>})}</div>
+    {wellnessGoals.length===0 && <div className="panel empty-state"><HeartPulse size={24}/><strong>No active wellness goals</strong><span>Your HR team has not assigned goals yet.</span></div>}
+    {showMetricForm && <div className="employee-modal-backdrop" onClick={()=>setShowMetricForm(false)}><form className="employee-modal" onSubmit={saveMetric} onClick={e=>e.stopPropagation()}>
+      <div className="employee-modal-head"><div><h2>Log a wellness metric</h2><p>Add a manual entry to your wellness history.</p></div><button type="button" onClick={()=>setShowMetricForm(false)}><X size={18}/></button></div>
+      <label>Metric<select value={metricForm.metric} onChange={e=>setMetricForm({...metricForm,metric:e.target.value,unit:e.target.value==="steps"?"steps":e.target.value==="sleep"?"hours":e.target.value==="water"?"litres":"minutes"})}><option value="steps">Steps</option><option value="sleep">Sleep</option><option value="water">Water</option><option value="workouts">Workouts</option></select></label>
+      <div className="employee-modal-grid"><label>Value<input type="number" min="0.1" step="any" required value={metricForm.value} onChange={e=>setMetricForm({...metricForm,value:e.target.value})}/></label><label>Unit<input required value={metricForm.unit} onChange={e=>setMetricForm({...metricForm,unit:e.target.value})}/></label></div>
+      <label>Recorded at<input type="datetime-local" required value={metricForm.recorded_at} onChange={e=>setMetricForm({...metricForm,recorded_at:e.target.value})}/></label>
+      <div className="employee-modal-actions"><button type="button" className="button secondary" onClick={()=>setShowMetricForm(false)}>Cancel</button><button className="button primary" disabled={metricSaving}>{metricSaving?"Saving…":"Save entry"} <ArrowRight size={15}/></button></div>
+    </form></div>}</div>;
   const recognitionPage = <div className="page-content">
     <SectionTitle title="Recognition" subtitle="Celebrate progress and see the awards you have earned." action={canManagePeople && <button className="button primary" onClick={()=>setShowAwardRuleForm(true)}><Plus size={16}/> Create award rule</button>}/>
     {canManagePeople && <div className="panel"><SectionTitle title="Award rules" subtitle="Configured recognition criteria"/>{awardRules.length===0?<div className="empty-state"><Award size={24}/><strong>No award rules yet</strong><span>Create a rule to start recognizing achievements.</span></div>:awardRules.map(rule=><div className="full-request" key={rule.id}><div className="request-avatar">+{rule.points}</div><div className="request-info"><strong>{rule.name}</strong><span>{rule.metric} · {rule.threshold} · {rule.evaluation_period}</span></div><span className="status success">{rule.is_automatic?"Automatic":"Manual"}</span></div>)}</div>}
