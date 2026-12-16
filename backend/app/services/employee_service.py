@@ -23,6 +23,9 @@ class EmployeeService:
         email = str(payload.email).lower()
         if self.repository.email_exists(actor.company_id, email):
             raise HTTPException(status_code=409, detail="An account with this email already exists")
+        manager_id = payload.manager_id
+        if manager_id is not None and self.repository.get_manager(actor.company_id, manager_id) is None:
+            raise HTTPException(status_code=422, detail="Selected manager is not active in this workspace")
         employee = User(
             company_id=actor.company_id,
             full_name=payload.full_name.strip(),
@@ -31,6 +34,7 @@ class EmployeeService:
             role=payload.role,
             department=payload.department.strip() if payload.department else None,
             designation=payload.designation.strip() if payload.designation else None,
+            manager_id=manager_id,
             is_active=True,
         )
         try:
