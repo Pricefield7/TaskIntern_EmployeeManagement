@@ -15,7 +15,8 @@ This checklist separates code that exists from work that still requires implemen
 - [x] Attendance check-in, check-out, history and company-scoped team records.
 - [x] Leave request, cancellation, approval and rejection flows.
 - [x] Permission request and decision API and web UI.
-- [x] Wellness metric entry and scoped goal APIs.
+- [x] Wellness metric entry and scoped goal APIs, with employee-specific goal visibility.
+- [x] Award tier, rule and issuance APIs; personal award history and HR rule creation UI.
 - [x] Flutter sign-in, attendance actions, attendance history and leave history.
 - [x] CI checks for backend tests, web builds, Super Admin builds and Flutter analysis.
 
@@ -27,7 +28,7 @@ This checklist separates code that exists from work that still requires implemen
 - [ ] Add leave balances, accruals, holidays and policy-based balance validation.
 - [ ] Add company attendance policy and configurable timezone/shift rules.
 - [ ] Add wellness analytics and challenge/participation/check-in modules.
-- [ ] Add award tier/rule/issuance APIs and connect Recognition UI.
+- [ ] Add award tier management and manual award issuance UI; automatic award evaluation is not scheduled yet.
 - [ ] Add departments/designations management, employee profile editing and access deactivation.
 - [ ] Add announcements, notifications and report exports.
 - [ ] Connect dashboard charts to persisted analytics rather than sample visual data.
