@@ -386,7 +386,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ]));
     }),
   ]);
-  Widget _simplePage(String title, String subtitle, IconData icon) => Center(child: Padding(padding: const EdgeInsets.all(30), child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 38, color: const Color(0xFF65C99B)), const SizedBox(height: 14), Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)), const SizedBox(height: 7), Text(subtitle, textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withOpacity(.55), fontSize: 12))])));
+
 }
 
 class BrandMark extends StatelessWidget {
