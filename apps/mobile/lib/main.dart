@@ -208,6 +208,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Map<String, dynamic>> leaveRequests = [];
   List<Map<String, dynamic>> wellnessEntries = [];
   List<Map<String, dynamic>> wellnessGoals = [];
+  List<Map<String, dynamic>> awards = [];
 
   @override
   void initState() {
@@ -222,6 +223,7 @@ class _HomeScreenState extends State<HomeScreen> {
         widget.api.getList('/leave-requests/me'),
         widget.api.getList('/wellness/entries/me'),
         widget.api.getList('/wellness/goals'),
+        widget.api.getList('/awards/me'),
       ]);
       final records = results[0];
       final today = DateTime.now().toUtc().toIso8601String().substring(0, 10);
@@ -231,6 +233,7 @@ class _HomeScreenState extends State<HomeScreen> {
         leaveRequests = results[1];
         wellnessEntries = results[2];
         wellnessGoals = results[3];
+        awards = results[4];
         checkedIn = records.any((row) => row['work_date'] == today && row['check_out_at'] == null);
         loadingData = false;
       });
@@ -264,7 +267,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _attendancePage(),
       _requestsPage(),
       _wellnessPage(),
-      _simplePage('Awards', 'Your milestones and achievements.', Icons.workspace_premium_rounded),
+      _awardsPage(),
     ];
     return Scaffold(
       appBar: AppBar(
@@ -382,6 +385,18 @@ class _HomeScreenState extends State<HomeScreen> {
     Container(padding: const EdgeInsets.all(18), decoration: BoxDecoration(color: const Color(0xFF1B2922), borderRadius: BorderRadius.circular(18)), child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('THIS WEEK’S CHALLENGE', style: TextStyle(color: Color(0xFF83C9A4), fontSize: 9, letterSpacing: 1.2, fontWeight: FontWeight.w700)), SizedBox(height: 8), Text('Move more, feel better', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)), SizedBox(height: 5), Text('7 days left · 86 participants', style: TextStyle(color: Color(0xFFB3C0B7), fontSize: 11))])),
   ]);
 
+  Widget _awardsPage() => ListView(padding: const EdgeInsets.all(20), children: [
+    const SectionHeading('My recognition', 'Your milestones and achievements'),
+    const SizedBox(height: 14),
+    if (loadingData) const Center(child: CircularProgressIndicator()),
+    if (!loadingData && awards.isEmpty) const Text('No awards yet. Keep building healthy habits!', style: TextStyle(color: Color(0xFFB3C0B7))),
+    ...awards.map((award) => Container(margin: const EdgeInsets.only(bottom: 9), padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: const Color(0xFF1B2922), borderRadius: BorderRadius.circular(15)), child: Row(children: [
+      const Icon(Icons.workspace_premium_rounded, color: Color(0xFFFFC66D), size: 28),
+      const SizedBox(width: 12),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(award['reason']?.toString() ?? 'Achievement', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)), const SizedBox(height: 4), Text(award['period_key']?.toString() ?? '', style: const TextStyle(color: Color(0xFFB3C0B7), fontSize: 10))])),
+      Text('+${award['points']} pts', style: const TextStyle(color: Color(0xFFFFC66D), fontSize: 12, fontWeight: FontWeight.w800)),
+    ]))),
+  ]);
   Widget _simplePage(String title, String subtitle, IconData icon) => Center(child: Padding(padding: const EdgeInsets.all(30), child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 38, color: const Color(0xFF65C99B)), const SizedBox(height: 14), Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)), const SizedBox(height: 7), Text(subtitle, textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withOpacity(.55), fontSize: 12))])));
 }
 
