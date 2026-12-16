@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select
+from sqlalchemy import or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, require_roles
@@ -19,7 +20,7 @@ def check_in(db: Session = Depends(get_db), user: User = Depends(get_current_use
     record = db.scalar(select(AttendanceRecord).where(
         AttendanceRecord.company_id == user.company_id,
         AttendanceRecord.employee_id == user.id,
-        AttendanceRecord.work_date == now.date(),
+        or_(AttendanceRecord.work_date == now.date(), AttendanceRecord.check_out_at.is_(None)),
     ))
     if record is not None:
         raise HTTPException(status_code=409, detail="Attendance has already been started for today")
@@ -31,7 +32,11 @@ def check_in(db: Session = Depends(get_db), user: User = Depends(get_current_use
         status="present",
     )
     db.add(record)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Attendance has already been started for today")
     db.refresh(record)
     return record
 
@@ -44,9 +49,9 @@ def check_out(db: Session = Depends(get_db), user: User = Depends(get_current_us
     record = db.scalar(select(AttendanceRecord).where(
         AttendanceRecord.company_id == user.company_id,
         AttendanceRecord.employee_id == user.id,
-        AttendanceRecord.work_date == now.date(),
-    ))
-    if record is None or record.check_out_at is not None:
+        AttendanceRecord.check_out_at.is_(None),
+    ).order_by(AttendanceRecord.work_date.desc()))
+    if record is None:
         raise HTTPException(status_code=409, detail="There is no active attendance session to check out")
     record.check_out_at = now
     record.working_minutes = max(0, int((now - record.check_in_at).total_seconds() // 60))
