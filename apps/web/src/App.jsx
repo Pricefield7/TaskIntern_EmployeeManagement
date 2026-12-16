@@ -107,6 +107,12 @@ export default function App() {
   const [showPermissionForm, setShowPermissionForm] = useState(false);
   const [permissionSaving, setPermissionSaving] = useState(false);
   const [permissionForm, setPermissionForm] = useState({ request_type: 'late_arrival', request_date: '', start_time: '', end_time: '', reason: '' });
+  const [myAwards, setMyAwards] = useState([]);
+  const [awardTiers, setAwardTiers] = useState([]);
+  const [awardRules, setAwardRules] = useState([]);
+  const [showAwardRuleForm, setShowAwardRuleForm] = useState(false);
+  const [awardRuleSaving, setAwardRuleSaving] = useState(false);
+  const [awardRuleForm, setAwardRuleForm] = useState({name:'',metric:'steps',threshold:'8000',evaluation_period:'weekly',points:'100',is_automatic:false});
 
   const notify = (message) => { setToast(message); window.setTimeout(() => setToast(''), 2600); };
   useEffect(() => {
@@ -174,6 +180,22 @@ export default function App() {
   const decideLeave = async (id, decision) => {
     try { await apiRequest('/leave-requests/'+id+'/decision',{method:'POST',body:JSON.stringify({status:decision})}); await loadLeave(); notify('Leave request '+decision); }
     catch(err) { notify(err.message); }
+  };
+  const loadAwards = async () => {
+    const awards = await apiRequest('/awards/me');
+    setMyAwards(awards);
+    if (canManagePeople) {
+      const [tiers,rules] = await Promise.all([apiRequest('/awards/tiers'),apiRequest('/awards/rules')]);
+      setAwardTiers(tiers); setAwardRules(rules);
+    }
+  };
+  useEffect(() => { if (currentUser && active === 'Recognition') loadAwards().catch(err=>notify(err.message)); }, [currentUser, active]);
+  const saveAwardRule = async event => {
+    event.preventDefault(); setAwardRuleSaving(true);
+    try { await apiRequest('/awards/rules',{method:'POST',body:JSON.stringify({...awardRuleForm,threshold:Number(awardRuleForm.threshold),points:Number(awardRuleForm.points)})});
+      setAwardRuleForm({name:'',metric:'steps',threshold:'8000',evaluation_period:'weekly',points:'100',is_automatic:false});
+      setShowAwardRuleForm(false); await loadAwards(); notify('Award rule created');
+    } catch(err) { notify(err.message); } finally { setAwardRuleSaving(false); }
   };
   const loadPermissions = async () => {
     const [mine, queue] = await Promise.all([apiRequest('/permissions/me'), canReviewRequests ? apiRequest('/permissions') : Promise.resolve([])]);
@@ -282,8 +304,18 @@ export default function App() {
 
   const wellnessPage = <div className="page-content"><SectionTitle title="Wellness" subtitle="Build healthier habits with a happier, more balanced team." action={<button className="button secondary" onClick={()=>notify('Wellness report exported')}><Download size={15}/> Export</button>}/><div className="wellness-hero"><div><span className="eyebrow light">TEAM WELLNESS SCORE</span><h2>Small steps, <em>big impact.</em></h2><p>Your team's wellness participation is up 8% this week. Keep the momentum going.</p><button className="button light-button" onClick={()=>notify('Challenge creation opened')}><Sparkles size={15}/> Create a challenge</button></div><div className="hero-score"><div className="hero-ring"><strong>76</strong><small>out of 100</small></div></div></div><div className="wellness-grid">{wellness.map(m=>{const Icon=m.icon;return <div className="wellness-metric panel" key={m.label}><div className="metric-head"><span className={`metric-icon ${m.tone}`}><Icon size={18}/></span><MoreHorizontal size={18}/></div><span className="metric-label">{m.label}</span><strong className="metric-value">{m.value}</strong><span className="metric-target">Goal: {m.target}</span><div className="progress-track"><div className={`progress-fill ${m.tone}`} style={{width:`${m.pct}%`}}/></div><div className="metric-bottom"><span>{m.pct}% completed</span><span className="source-tag">Mixed data</span></div></div>})}</div><div className="panel challenge-card"><div><span className="eyebrow">TEAM CHALLENGE · 7 DAYS LEFT</span><h3>Move more, feel better</h3><p>Join your colleagues in reaching 8,000 steps a day. Every step counts.</p><div className="challenge-meta"><span><Users size={14}/> 86 participants</span><span><Award size={14}/> 120 points</span></div></div><div className="challenge-progress"><strong>68%</strong><div className="progress-track"><div className="progress-fill green" style={{width:'68%'}}/></div><small>Overall completion</small><button className="text-button" onClick={()=>notify('Challenge details opened')}>View challenge <ArrowRight size={14}/></button></div></div></div>;
 
-  const recognitionPage = <div className="page-content"><SectionTitle title="Recognition" subtitle="Celebrate the people who make your workplace better." action={<button className="button primary" onClick={()=>notify('Award configuration opened')}><Plus size={16}/> Configure awards</button>}/><div className="award-grid"><div className="award-card silver"><div className="award-gem">✧</div><span>SILVER</span><strong>250 pts</strong><small>Getting started</small></div><div className="award-card gold"><div className="award-gem">✦</div><span>GOLD</span><strong>500 pts</strong><small>Building momentum</small></div><div className="award-card diamond"><div className="award-gem">◇</div><span>DIAMOND</span><strong>1,000 pts</strong><small>Leading the way</small></div></div><div className="panel"><SectionTitle title="Recent recognition" subtitle="Latest awards across your company"/>{people.slice(0,4).map((p,i)=><div className="full-request" key={p.name}><Avatar initials={p.initials} color={p.color}/><div className="request-info"><strong>{p.name}</strong><span>{['7-day wellness streak','Perfect attendance','Team challenge champion','Wellness milestone'][i]}</span></div><span className={`award-chip ${i===2?'gold-chip':'silver-chip'}`}>{i===2?'Gold':'Silver'} award</span><span className="muted-text">+{[250,180,500,250][i]} pts</span></div>)}</div></div>;
-
+  const recognitionPage = <div className="page-content">
+    <SectionTitle title="Recognition" subtitle="Celebrate progress and see the awards you have earned." action={canManagePeople && <button className="button primary" onClick={()=>setShowAwardRuleForm(true)}><Plus size={16}/> Create award rule</button>}/>
+    {canManagePeople && <div className="panel"><SectionTitle title="Award rules" subtitle="Configured recognition criteria"/>{awardRules.length===0?<div className="empty-state"><Award size={24}/><strong>No award rules yet</strong><span>Create a rule to start recognizing achievements.</span></div>:awardRules.map(rule=><div className="full-request" key={rule.id}><div className="request-avatar">+{rule.points}</div><div className="request-info"><strong>{rule.name}</strong><span>{rule.metric} · {rule.threshold} · {rule.evaluation_period}</span></div><span className="status success">{rule.is_automatic?"Automatic":"Manual"}</span></div>)}</div>}
+    {canManagePeople && <div className="panel"><SectionTitle title="Award tiers" subtitle="Points needed to reach each recognition level"/>{awardTiers.length===0?<div className="empty-hint">No tiers configured yet.</div>:awardTiers.map(tier=><div className="full-request" key={tier.id}><div className="request-avatar">✦</div><div className="request-info"><strong>{tier.name}</strong><span>{tier.code}</span></div><span className="status success">{tier.points_required} pts</span></div>)}</div>}
+    <div className="panel"><SectionTitle title="My recognition" subtitle="Awards issued to your account"/>{myAwards.length===0?<div className="empty-state"><Award size={24}/><strong>No awards yet</strong><span>Your achievements will appear here.</span></div>:myAwards.map(award=><div className="full-request" key={award.id}><div className="request-avatar">✦</div><div className="request-info"><strong>{award.reason}</strong><span>{award.period_key} · {new Date(award.created_at).toLocaleDateString()}</span></div><span className="award-chip gold-chip">+{award.points} pts</span></div>)}</div>
+    {showAwardRuleForm && <div className="employee-modal-backdrop" onClick={()=>setShowAwardRuleForm(false)}><form className="employee-modal" onSubmit={saveAwardRule} onClick={e=>e.stopPropagation()}>
+      <div className="employee-modal-head"><div><h2>Create award rule</h2><p>Define a simple achievement target.</p></div><button type="button" onClick={()=>setShowAwardRuleForm(false)}><X size={18}/></button></div>
+      <label>Rule name<input required minLength={2} value={awardRuleForm.name} onChange={e=>setAwardRuleForm({...awardRuleForm,name:e.target.value})}/></label>
+      <div className="employee-modal-grid"><label>Metric<select value={awardRuleForm.metric} onChange={e=>setAwardRuleForm({...awardRuleForm,metric:e.target.value})}><option value="steps">Steps</option><option value="sleep">Sleep</option><option value="water">Water</option><option value="workouts">Workouts</option></select></label><label>Target<input type="number" min="1" required value={awardRuleForm.threshold} onChange={e=>setAwardRuleForm({...awardRuleForm,threshold:e.target.value})}/></label></div>
+      <div className="employee-modal-grid"><label>Period<select value={awardRuleForm.evaluation_period} onChange={e=>setAwardRuleForm({...awardRuleForm,evaluation_period:e.target.value})}><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option></select></label><label>Points<input type="number" min="1" required value={awardRuleForm.points} onChange={e=>setAwardRuleForm({...awardRuleForm,points:e.target.value})}/></label></div>
+      <div className="employee-modal-actions"><button type="button" className="button secondary" onClick={()=>setShowAwardRuleForm(false)}>Cancel</button><button className="button primary" disabled={awardRuleSaving}>{awardRuleSaving?"Saving…":"Save rule"} <ArrowRight size={15}/></button></div>
+    </form></div>}</div>;
   const reportsPage = <div className="page-content"><SectionTitle title="Reports" subtitle="Understand trends across your people operations." action={<button className="button secondary" onClick={()=>notify('Report export prepared')}><Download size={15}/> Export report</button>}/><div className="report-grid">{[{icon:CalendarCheck,title:'Attendance report',desc:'Daily presence, working hours and punctuality.',tag:'Updated today'},{icon:CalendarDays,title:'Leave report',desc:'Leave balances, usage and upcoming absences.',tag:'Updated today'},{icon:HeartPulse,title:'Wellness report',desc:'Goal completion, engagement and challenge results.',tag:'Updated yesterday'},{icon:Award,title:'Recognition report',desc:'Award distribution, points and eligibility.',tag:'Updated yesterday'}].map((r,i)=>{const Icon=r.icon;return <div className="panel report-card" key={r.title}><span className="report-icon"><Icon size={19}/></span><h3>{r.title}</h3><p>{r.desc}</p><div><small>{r.tag}</small><button className="text-button" onClick={()=>notify(`${r.title} opened`)}>Open report <ArrowRight size={14}/></button></div></div>})}</div></div>;
 
   const permissionsPage = <div className="page-content">
