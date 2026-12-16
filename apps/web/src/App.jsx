@@ -95,7 +95,7 @@ export default function App() {
   const [peopleLoading, setPeopleLoading] = useState(false);
   const [showEmployeeForm, setShowEmployeeForm] = useState(false);
   const [employeeSaving, setEmployeeSaving] = useState(false);
-  const [employeeForm, setEmployeeForm] = useState({ full_name: '', email: '', temporary_password: '', role: 'employee', department: '', designation: '' });
+  const [employeeForm, setEmployeeForm] = useState({ full_name: '', email: '', temporary_password: '', role: 'employee', department: '', designation: '', manager_id: '' });
   const [leaveTypes, setLeaveTypes] = useState([]);
   const [leaveRequests, setLeaveRequests] = useState([]);
   const [showLeaveForm, setShowLeaveForm] = useState(false);
@@ -150,8 +150,8 @@ export default function App() {
   const saveEmployee = async (event) => {
     event.preventDefault(); setEmployeeSaving(true);
     try {
-      await apiRequest('/employees', { method: 'POST', body: JSON.stringify({ ...employeeForm, department: employeeForm.department.trim() || null, designation: employeeForm.designation.trim() || null }) });
-      setEmployeeForm({ full_name: '', email: '', temporary_password: '', role: 'employee', department: '', designation: '' });
+      await apiRequest('/employees', { method: 'POST', body: JSON.stringify({ ...employeeForm, department: employeeForm.department.trim() || null, designation: employeeForm.designation.trim() || null, manager_id: employeeForm.manager_id ? Number(employeeForm.manager_id) : null }) });
+      setEmployeeForm({ full_name: '', email: '', temporary_password: '', role: 'employee', department: '', designation: '', manager_id: '' });
       setShowEmployeeForm(false); await loadEmployees(); notify('Employee added to your workspace');
     } catch (err) { notify(err.message); }
     finally { setEmployeeSaving(false); }
@@ -388,6 +388,8 @@ export default function App() {
       <label>Temporary password<input required type="password" minLength={12} value={employeeForm.temporary_password} onChange={e=>setEmployeeForm({...employeeForm,temporary_password:e.target.value})} placeholder="At least 12 characters"/></label>
       <div className="employee-modal-grid"><label>Role<select value={employeeForm.role} onChange={e=>setEmployeeForm({...employeeForm,role:e.target.value})}><option value="employee">Employee</option><option value="manager">Manager</option><option value="hr">HR</option></select></label><label>Department<input value={employeeForm.department} onChange={e=>setEmployeeForm({...employeeForm,department:e.target.value})}/></label></div>
       <label>Designation<input value={employeeForm.designation} onChange={e=>setEmployeeForm({...employeeForm,designation:e.target.value})}/></label>
+      <label>Manager<select value={employeeForm.manager_id} onChange={e=>setEmployeeForm({...employeeForm,manager_id:e.target.value})}><option value="">No manager assigned</option>{employees.filter(person=>person.role==="manager").map(person=><option key={person.id} value={person.id}>{person.full_name}</option>)}</select></label>
+
       <div className="employee-modal-actions"><button type="button" className="button secondary" onClick={()=>setShowEmployeeForm(false)}>Cancel</button><button className="button primary" disabled={employeeSaving}>{employeeSaving?"Saving…":"Add employee"} <ArrowRight size={15}/></button></div>
     </form></div>}
     {toast&&<div className="toast"><CircleCheck size={17}/>{toast}</div>}</div>;
