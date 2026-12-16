@@ -1,12 +1,12 @@
 from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, require_roles
 from app.core.database import get_db
 from app.models import AttendanceRecord, User
-from app.schemas import AttendanceResponse
+from app.schemas import AttendanceResponse, AttendanceTeamResponse
 
 router = APIRouter(prefix="/attendance", tags=["Attendance"])
 
@@ -66,3 +66,40 @@ def my_attendance(limit: int = 30, db: Session = Depends(get_db), user: User = D
         .order_by(AttendanceRecord.work_date.desc())
         .limit(safe_limit)
     ))
+
+
+@router.get("", response_model=list[AttendanceTeamResponse])
+def company_attendance(
+    work_date: date | None = None,
+    department: str | None = Query(default=None, max_length=100),
+    attendance_status: str | None = Query(default=None, alias="status", pattern="^(present|absent|late|half_day)$"),
+    limit: int = Query(default=100, ge=1, le=500),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles("manager", "hr", "company_admin")),
+):
+    if user.company_id is None:
+        raise HTTPException(status_code=403, detail="A company workspace is required")
+    statement = select(AttendanceRecord, User).join(
+        User, User.id == AttendanceRecord.employee_id
+    ).where(AttendanceRecord.company_id == user.company_id)
+    if work_date is not None:
+        statement = statement.where(AttendanceRecord.work_date == work_date)
+    if department:
+        statement = statement.where(User.department == department)
+    if attendance_status:
+        statement = statement.where(AttendanceRecord.status == attendance_status)
+    rows = db.execute(statement.order_by(AttendanceRecord.work_date.desc(), AttendanceRecord.check_in_at.desc()).limit(limit))
+    return [
+        {
+            "id": record.id,
+            "employee_id": employee.id,
+            "employee_name": employee.full_name,
+            "department": employee.department,
+            "work_date": record.work_date,
+            "check_in_at": record.check_in_at,
+            "check_out_at": record.check_out_at,
+            "working_minutes": record.working_minutes,
+            "status": record.status,
+        }
+        for record, employee in rows
+    ]
