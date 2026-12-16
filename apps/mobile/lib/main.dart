@@ -364,38 +364,27 @@ class _HomeScreenState extends State<HomeScreen> {
     return '${hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')} ${date.hour >= 12 ? 'PM' : 'AM'}';
   }
   Widget _wellnessPage() => ListView(padding: const EdgeInsets.all(20), children: [
-    const Text('WELLNESS', style: TextStyle(color: Color(0xFF83C9A4), fontSize: 10, letterSpacing: 1.4, fontWeight: FontWeight.w700)),
-    const SizedBox(height: 8),
-    const Text('Feel good,\ndo more.', style: TextStyle(fontSize: 29, fontWeight: FontWeight.w800, height: 1.1)),
-    const SizedBox(height: 8),
-    Text('Your daily habits are adding up.', style: TextStyle(color: Colors.white.withOpacity(.55), fontSize: 12)),
-    const SizedBox(height: 20),
-    Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(color: const Color(0xFF1B2922), borderRadius: BorderRadius.circular(20)), child: Row(children: [
-      const SizedBox(width: 92, height: 92, child: CircularProgressIndicator(value: .76, strokeWidth: 8, backgroundColor: Color(0xFF34483B), color: Color(0xFF57C995))),
-      const SizedBox(width: 20),
-      const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('76 / 100', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800)), SizedBox(height: 4), Text('Your wellness score', style: TextStyle(color: Color(0xFFB3C0B7), fontSize: 11)), SizedBox(height: 7), Text('You’re building great habits.', style: TextStyle(color: Color(0xFF6FD3A3), fontSize: 10))])),
-    ])),
-    const SizedBox(height: 20),
-    const SectionHeading('Your metrics', 'Manually entered and connected data are labelled separately'),
-    const SizedBox(height: 12),
-    const MetricTile(icon: Icons.directions_walk_rounded, title: 'Daily steps', value: '5,820', target: 'Goal · 8,000 steps', progress: .72, color: Color(0xFF55C99A)),
-    const MetricTile(icon: Icons.water_drop_rounded, title: 'Water intake', value: '1.5 L', target: 'Goal · 2,500 ml', progress: .60, color: Color(0xFF64B7EA)),
-    const MetricTile(icon: Icons.bedtime_rounded, title: 'Sleep', value: '7h 20m', target: 'Goal · 8 hours', progress: .91, color: Color(0xFFB59AE9)),
-    const SizedBox(height: 16),
-    Container(padding: const EdgeInsets.all(18), decoration: BoxDecoration(color: const Color(0xFF1B2922), borderRadius: BorderRadius.circular(18)), child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('THIS WEEK’S CHALLENGE', style: TextStyle(color: Color(0xFF83C9A4), fontSize: 9, letterSpacing: 1.2, fontWeight: FontWeight.w700)), SizedBox(height: 8), Text('Move more, feel better', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)), SizedBox(height: 5), Text('7 days left · 86 participants', style: TextStyle(color: Color(0xFFB3C0B7), fontSize: 11))])),
-  ]);
-
-  Widget _awardsPage() => ListView(padding: const EdgeInsets.all(20), children: [
-    const SectionHeading('My recognition', 'Your milestones and achievements'),
+    const SectionHeading('Your wellness goals', 'Progress from your saved wellness entries'),
     const SizedBox(height: 14),
     if (loadingData) const Center(child: CircularProgressIndicator()),
-    if (!loadingData && awards.isEmpty) const Text('No awards yet. Keep building healthy habits!', style: TextStyle(color: Color(0xFFB3C0B7))),
-    ...awards.map((award) => Container(margin: const EdgeInsets.only(bottom: 9), padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: const Color(0xFF1B2922), borderRadius: BorderRadius.circular(15)), child: Row(children: [
-      const Icon(Icons.workspace_premium_rounded, color: Color(0xFFFFC66D), size: 28),
-      const SizedBox(width: 12),
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(award['reason']?.toString() ?? 'Achievement', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)), const SizedBox(height: 4), Text(award['period_key']?.toString() ?? '', style: const TextStyle(color: Color(0xFFB3C0B7), fontSize: 10))])),
-      Text('+${award['points']} pts', style: const TextStyle(color: Color(0xFFFFC66D), fontSize: 12, fontWeight: FontWeight.w800)),
-    ]))),
+    if (!loadingData && wellnessGoals.isEmpty) const Text('No active goals have been assigned yet.', style: TextStyle(color: Color(0xFFB3C0B7))),
+    ...wellnessGoals.map((goal) {
+      final metric = goal['metric']?.toString() ?? '';
+      final entries = wellnessEntries.where((entry) => entry['metric'] == metric).toList();
+      final latest = entries.isEmpty ? null : entries.first;
+      final current = latest == null ? 0.0 : (double.tryParse(latest['value'].toString()) ?? 0.0);
+      final target = double.tryParse(goal['target_value'].toString()) ?? 1.0;
+      final progress = target <= 0 ? 0.0 : (current / target).clamp(0.0, 1.0).toDouble();
+      final color = metric == 'steps' ? const Color(0xFF55C99A) : metric == 'sleep' ? const Color(0xFFB59AE9) : const Color(0xFF64B7EA);
+      return Container(margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.all(15), decoration: BoxDecoration(color: const Color(0xFF1B2922), borderRadius: BorderRadius.circular(15)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [Expanded(child: Text(metric.toUpperCase(), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 11))), Text(latest == null ? 'No entry yet' : '${latest['value']} ${latest['unit']}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12))]),
+        const SizedBox(height: 10),
+        ClipRRect(borderRadius: BorderRadius.circular(20), child: LinearProgressIndicator(value: progress, minHeight: 6, backgroundColor: const Color(0xFF34483B), color: color)),
+        const SizedBox(height: 7),
+        Text('Goal: ${goal['target_value']} ${goal['unit']} · ${(progress * 100).round()}% complete', style: const TextStyle(color: Color(0xFFB3C0B7), fontSize: 10)),
+        if (latest != null) Text('Source: ${latest['source']}', style: TextStyle(color: Colors.white.withOpacity(.4), fontSize: 9)),
+      ]));
+    }),
   ]);
   Widget _simplePage(String title, String subtitle, IconData icon) => Center(child: Padding(padding: const EdgeInsets.all(30), child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 38, color: const Color(0xFF65C99B)), const SizedBox(height: 14), Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)), const SizedBox(height: 7), Text(subtitle, textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withOpacity(.55), fontSize: 12))])));
 }
