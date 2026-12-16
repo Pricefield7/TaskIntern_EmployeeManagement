@@ -54,7 +54,10 @@ def check_out(db: Session = Depends(get_db), user: User = Depends(get_current_us
     if record is None:
         raise HTTPException(status_code=409, detail="There is no active attendance session to check out")
     record.check_out_at = now
-    record.working_minutes = max(0, int((now - record.check_in_at).total_seconds() // 60))
+    check_in_at = record.check_in_at
+    if check_in_at.tzinfo is None:
+        check_in_at = check_in_at.replace(tzinfo=timezone.utc)
+    record.working_minutes = max(0, int((now - check_in_at).total_seconds() // 60))
     db.commit()
     db.refresh(record)
     return record
