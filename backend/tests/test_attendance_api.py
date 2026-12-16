@@ -37,3 +37,22 @@ def test_team_attendance_is_scoped_to_company(client, test_db):
 
     assert response.status_code == 200
     assert [row["employee_name"] for row in response.json()] == ["alex"]
+
+
+def test_check_in_and_check_out_reject_duplicate_actions(client, test_db):
+    company = Company(name="Gamma", slug="gamma")
+    test_db.add(company)
+    test_db.commit()
+    test_db.refresh(company)
+    employee = make_user(test_db, company, "alex@gamma.example", role="employee")
+    auth = headers(employee)
+
+    started = client.post("/api/v1/attendance/check-in", headers=auth)
+    assert started.status_code == 201
+    duplicate = client.post("/api/v1/attendance/check-in", headers=auth)
+    assert duplicate.status_code == 409
+
+    finished = client.post("/api/v1/attendance/check-out", headers=auth)
+    assert finished.status_code == 200
+    duplicate_checkout = client.post("/api/v1/attendance/check-out", headers=auth)
+    assert duplicate_checkout.status_code == 409
