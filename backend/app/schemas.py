@@ -169,7 +169,7 @@ class AwardRuleCreate(BaseModel):
     threshold: Decimal = Field(gt=0)
     evaluation_period: Literal["daily", "weekly", "monthly", "quarterly"]
     points: int = Field(ge=1, le=100000)
-    is_automatic: bool = True
+    is_automatic: bool = False
 
 
 class AwardIssueCreate(BaseModel):
