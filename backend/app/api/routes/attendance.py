@@ -90,6 +90,8 @@ def company_attendance(
     statement = select(AttendanceRecord, User).join(
         User, User.id == AttendanceRecord.employee_id
     ).where(AttendanceRecord.company_id == user.company_id)
+    if user.role == "manager":
+        statement = statement.where(User.manager_id == user.id)
     if work_date is not None:
         statement = statement.where(AttendanceRecord.work_date == work_date)
     if department:
