@@ -48,7 +48,19 @@ def active_wellness_goals(db: Session = Depends(get_db), user: User = Depends(ge
     statement = select(WellnessGoal).where(
         WellnessGoal.company_id == user.company_id,
         WellnessGoal.is_active.is_(True),
-    ).order_by(WellnessGoal.metric.asc())
+    )
+    if user.role not in ("hr", "company_admin"):
+        from sqlalchemy import or_
+        visible_scopes = [WellnessGoal.scope == "company"]
+        if user.department:
+            visible_scopes.append(
+                (WellnessGoal.scope == "department") & (WellnessGoal.department == user.department)
+            )
+        visible_scopes.append(
+            (WellnessGoal.scope == "individual") & (WellnessGoal.employee_id == user.id)
+        )
+        statement = statement.where(or_(*visible_scopes))
+    statement = statement.order_by(WellnessGoal.metric.asc())
     return list(db.scalars(statement))
 
 
