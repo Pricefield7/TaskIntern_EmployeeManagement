@@ -326,6 +326,40 @@ class _HomeScreenState extends State<HomeScreen> {
     ],
   );
 
+  Widget _attendancePage() => ListView(padding: const EdgeInsets.all(20), children: [
+    const SectionHeading('Attendance history', 'Your check-ins and completed shifts'),
+    const SizedBox(height: 14),
+    if (loadingData) const Center(child: CircularProgressIndicator()),
+    if (!loadingData && attendanceRecords.isEmpty) const Text('No attendance records yet.', style: TextStyle(color: Color(0xFFB3C0B7))),
+    ...attendanceRecords.map((row) => Container(margin: const EdgeInsets.only(bottom: 9), padding: const EdgeInsets.all(15), decoration: BoxDecoration(color: const Color(0xFF1B2922), borderRadius: BorderRadius.circular(15)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(row['work_date']?.toString() ?? '', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+      const SizedBox(height: 7),
+      Text('In  ${_clock(row['check_in_at'])}     Out  ${_clock(row['check_out_at'])}', style: const TextStyle(color: Color(0xFFB3C0B7), fontSize: 11)),
+      if (row['working_minutes'] != null) Text('${(row['working_minutes'] as num) ~/ 60}h ${(row['working_minutes'] as num) % 60}m worked', style: const TextStyle(color: Color(0xFF6FD3A3), fontSize: 11)),
+    ]))),
+  ]);
+
+  Widget _requestsPage() => ListView(padding: const EdgeInsets.all(20), children: [
+    const SectionHeading('My requests', 'Leave requests and their latest status'),
+    const SizedBox(height: 14),
+    if (loadingData) const Center(child: CircularProgressIndicator()),
+    if (!loadingData && leaveRequests.isEmpty) const Text('You have not submitted any leave requests.', style: TextStyle(color: Color(0xFFB3C0B7))),
+    ...leaveRequests.map((row) => Container(margin: const EdgeInsets.only(bottom: 9), padding: const EdgeInsets.all(15), decoration: BoxDecoration(color: const Color(0xFF1B2922), borderRadius: BorderRadius.circular(15)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('${row['start_date']} – ${row['end_date']}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+      const SizedBox(height: 6),
+      Text(row['reason']?.toString() ?? '', style: const TextStyle(color: Color(0xFFB3C0B7), fontSize: 11)),
+      const SizedBox(height: 6),
+      Text(row['status']?.toString().toUpperCase() ?? '', style: const TextStyle(color: Color(0xFF6FD3A3), fontSize: 10, fontWeight: FontWeight.w800)),
+    ]))),
+  ]);
+
+  String _clock(dynamic value) {
+    if (value == null) return '—';
+    final date = DateTime.tryParse(value.toString())?.toLocal();
+    if (date == null) return '—';
+    final hour = date.hour % 12 == 0 ? 12 : date.hour % 12;
+    return '${hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')} ${date.hour >= 12 ? 'PM' : 'AM'}';
+  }
   Widget _wellnessPage() => ListView(padding: const EdgeInsets.all(20), children: [
     const Text('WELLNESS', style: TextStyle(color: Color(0xFF83C9A4), fontSize: 10, letterSpacing: 1.4, fontWeight: FontWeight.w700)),
     const SizedBox(height: 8),
