@@ -206,3 +206,15 @@ class LeaveTypeResponse(BaseModel):
     annual_allowance: Decimal
     is_paid: bool
     model_config = ConfigDict(from_attributes=True)
+
+
+class AttendanceTeamResponse(BaseModel):
+    id: int
+    employee_id: int
+    employee_name: str
+    department: str | None
+    work_date: date
+    check_in_at: datetime
+    check_out_at: datetime | None
+    working_minutes: int | None
+    status: str
