@@ -1,13 +1,39 @@
 # PeopleFlow API
 
-## Setup
+## Requirements
+- Python 3.11+
+- PostgreSQL 15+
 
-1. Create a PostgreSQL database and user.
-2. Copy `.env.example` to `.env` and set a long random `JWT_SECRET_KEY` and a valid `DATABASE_URL`.
-3. Create a virtual environment and install `requirements.txt`.
-4. Apply Alembic migrations (migration setup is in progress).
-5. Run `uvicorn app.main:app --reload` from the `backend` directory.
+## Local setup
 
-API docs: `/api/v1/docs` · Health: `/health`
+```bash
+cd backend
+python -m venv .venv
+# Windows PowerShell: .venv\\Scripts\\Activate.ps1
+# macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+copy .env.example .env   # Windows
+# cp .env.example .env   # macOS/Linux
+```
 
-Never commit `.env` or production credentials. The API uses tenant scope from the authenticated user; do not trust a company ID supplied by the browser.
+Set your PostgreSQL URL and a long random JWT secret in `.env`, then create the database.
+
+```bash
+alembic upgrade head
+uvicorn app.main:app --reload
+```
+
+API docs: http://localhost:8000/api/v1/docs  
+Health: http://localhost:8000/health
+
+## First platform administrator
+
+After migrations, run `python -m scripts.create_super_admin` from this directory. The script prompts for credentials and does not store a default password.
+
+## Tests
+
+```bash
+pytest
+```
+
+Do not commit `.env` or production credentials. Tenant scope comes from the authenticated user's company membership. Only `super_admin` can access `/api/v1/admin/companies`. Company onboarding creates a company and its first administrator in one transaction. Access tokens are short-lived; refresh-token rotation and revocation remain production-hardening work.
