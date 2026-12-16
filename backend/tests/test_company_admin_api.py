@@ -56,3 +56,19 @@ def test_company_admin_cannot_access_platform_onboarding(client, test_db):
 
     assert response.status_code == 403
     assert test_db.query(Company).count() == 1
+
+
+def test_suspended_company_users_cannot_access_workspace(client, test_db):
+    company = Company(name="Suspended", slug="suspended", status="suspended")
+    test_db.add(company)
+    test_db.commit()
+    test_db.refresh(company)
+    employee = User(company_id=company.id, full_name="Alex", email="alex@suspended.example",
+                    password_hash="unused", role="employee", is_active=True)
+    test_db.add(employee)
+    test_db.commit()
+    test_db.refresh(employee)
+
+    response = client.get("/api/v1/attendance/me", headers=auth(employee))
+
+    assert response.status_code == 403
