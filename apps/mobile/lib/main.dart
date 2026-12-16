@@ -13,10 +13,15 @@ void main() => runApp(const PeopleFlowApp());
 
 class ApiService {
   String? token;
+  Map<String, dynamic>? currentUser;
 
   Future<void> restore() async {
     final prefs = await SharedPreferences.getInstance();
     token = prefs.getString('access_token');
+    if (token != null) {
+      try { currentUser = await getMap('/auth/me'); }
+      catch (_) { await logout(); }
+    }
   }
 
   Future<void> login(String email, String password) async {
@@ -32,6 +37,19 @@ class ApiService {
     token = data['access_token'] as String;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('access_token', token!);
+    currentUser = await getMap('/auth/me');
+  }
+
+  Future<Map<String, dynamic>> getMap(String path) async {
+    final response = await http.get(Uri.parse('$apiBaseUrl$path'), headers: {'Authorization': 'Bearer $token'});
+    if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_detail(response.body));
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  Future<List<Map<String, dynamic>>> getList(String path) async {
+    final response = await http.get(Uri.parse('$apiBaseUrl$path'), headers: {'Authorization': 'Bearer $token'});
+    if (response.statusCode < 200 || response.statusCode >= 300) throw Exception(_detail(response.body));
+    return (jsonDecode(response.body) as List).cast<Map<String, dynamic>>();
   }
 
   Future<void> checkIn() async => _post('/attendance/check-in');
@@ -184,7 +202,43 @@ class _HomeScreenState extends State<HomeScreen> {
   int tab = 0;
   bool checkedIn = false;
   bool busy = false;
+  bool loadingData = true;
   String? message;
+  List<Map<String, dynamic>> attendanceRecords = [];
+  List<Map<String, dynamic>> leaveRequests = [];
+  List<Map<String, dynamic>> wellnessEntries = [];
+  List<Map<String, dynamic>> wellnessGoals = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadData();
+  }
+
+  Future<void> _loadData() async {
+    try {
+      final results = await Future.wait([
+        widget.api.getList('/attendance/me?limit=30'),
+        widget.api.getList('/leave-requests/me'),
+        widget.api.getList('/wellness/entries/me'),
+        widget.api.getList('/wellness/goals'),
+      ]);
+      final records = results[0];
+      final today = DateTime.now().toUtc().toIso8601String().substring(0, 10);
+      if (!mounted) return;
+      setState(() {
+        attendanceRecords = records;
+        leaveRequests = results[1];
+        wellnessEntries = results[2];
+        wellnessGoals = results[3];
+        checkedIn = records.any((row) => row['work_date'] == today && row['check_out_at'] == null);
+        loadingData = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() { loadingData = false; message = e.toString().replaceFirst('Exception: ', ''); });
+    }
+  }
 
   Future<void> attendanceAction() async {
     setState(() { busy = true; message = null; });
@@ -195,6 +249,7 @@ class _HomeScreenState extends State<HomeScreen> {
         await widget.api.checkIn();
       }
       setState(() { checkedIn = !checkedIn; message = checkedIn ? 'You are checked in. Have a great day!' : 'You have checked out. Nice work today!'; });
+      await _loadData();
     } catch (e) {
       setState(() => message = e.toString().replaceFirst('Exception: ', ''));
     } finally {
@@ -206,8 +261,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final pages = [
       _homePage(),
-      _simplePage('Attendance', 'Your attendance history will appear here.', Icons.calendar_month_rounded),
-      _simplePage('Requests', 'Leave and permission requests in one place.', Icons.event_note_rounded),
+      _attendancePage(),
+      _requestsPage(),
       _wellnessPage(),
       _simplePage('Awards', 'Your milestones and achievements.', Icons.workspace_premium_rounded),
     ];
@@ -236,7 +291,7 @@ class _HomeScreenState extends State<HomeScreen> {
     children: [
       Text('THURSDAY · DECEMBER 17', style: TextStyle(color: Colors.white.withOpacity(.42), fontSize: 10, letterSpacing: 1.3, fontWeight: FontWeight.w700)),
       const SizedBox(height: 8),
-      const Text('Good morning, Jamie ☀️', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -.8)),
+      Text('Good morning, ${widget.api.currentUser?['full_name'] ?? 'there'} ☀️', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -.8)),
       const SizedBox(height: 5),
       Text('Take a breath. You’ve got this.', style: TextStyle(color: Colors.white.withOpacity(.55), fontSize: 13)),
       const SizedBox(height: 22),
