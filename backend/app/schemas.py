@@ -79,3 +79,29 @@ class WellnessEntryResponse(BaseModel):
     source: str
     recorded_at: datetime
     model_config = ConfigDict(from_attributes=True)
+
+
+class WellnessGoalCreate(BaseModel):
+    metric: str = Field(min_length=2, max_length=40)
+    target_value: Decimal = Field(gt=0)
+    unit: str = Field(min_length=1, max_length=30)
+    period: Literal["daily", "weekly", "monthly"]
+    scope: Literal["company", "department", "individual"] = "company"
+    department: str | None = Field(default=None, max_length=100)
+    employee_id: int | None = None
+    starts_on: date
+    ends_on: date | None = None
+
+    @model_validator(mode="after")
+    def validate_scope(self):
+        if self.ends_on and self.ends_on < self.starts_on:
+            raise ValueError("Goal end date must be on or after its start date")
+        if self.scope == "department" and not self.department:
+            raise ValueError("Department is required for a department goal")
+        if self.scope == "individual" and self.employee_id is None:
+            raise ValueError("Employee is required for an individual goal")
+        if self.scope != "department" and self.department is not None:
+            raise ValueError("Department can only be set for a department goal")
+        if self.scope != "individual" and self.employee_id is not None:
+            raise ValueError("Employee can only be set for an individual goal")
+        return self
