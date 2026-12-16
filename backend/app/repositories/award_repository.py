@@ -29,6 +29,12 @@ class AwardRepository:
         self.db.refresh(rule)
         return rule
 
+    def add_rule(self, rule: AwardRule):
+        self.db.add(rule)
+        self.db.commit()
+        self.db.refresh(rule)
+        return rule
+
     def get_rule(self, company_id: int, rule_id: int):
         return self.db.scalar(select(AwardRule).where(
             AwardRule.id == rule_id, AwardRule.company_id == company_id,
