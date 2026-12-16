@@ -177,3 +177,24 @@ class AwardIssueCreate(BaseModel):
     rule_id: int
     period_key: str = Field(min_length=4, max_length=40)
     reason: str = Field(min_length=3, max_length=1000)
+
+
+class EmployeeCreate(BaseModel):
+    full_name: str = Field(min_length=2, max_length=160)
+    email: EmailStr
+    temporary_password: str = Field(min_length=12, max_length=128)
+    role: Literal["employee", "manager", "hr"] = "employee"
+    department: str | None = Field(default=None, max_length=100)
+    designation: str | None = Field(default=None, max_length=120)
+
+
+class EmployeeResponse(BaseModel):
+    id: int
+    full_name: str
+    email: EmailStr
+    role: str
+    department: str | None
+    designation: str | None
+    is_active: bool
+    created_at: datetime
+    model_config = ConfigDict(from_attributes=True)
