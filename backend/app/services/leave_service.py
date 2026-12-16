@@ -51,12 +51,12 @@ class LeaveService:
     def list_pending(self, user: User):
         if user.company_id is None:
             raise HTTPException(status_code=403, detail="A company workspace is required")
-        return self.repository.list_pending(user.company_id)
+        return self.repository.list_pending(user.company_id, user.id if user.role == "manager" else None)
 
     def decide(self, request_id: int, payload: LeaveDecision, user: User):
         if user.company_id is None:
             raise HTTPException(status_code=403, detail="A company workspace is required")
-        request = self.repository.get_pending(user.company_id, request_id)
+        request = self.repository.get_pending(user.company_id, request_id, user.id if user.role == "manager" else None)
         if request is None:
             raise HTTPException(status_code=404, detail="Pending leave request was not found")
         if request.employee_id == user.id:
