@@ -387,6 +387,18 @@ class _HomeScreenState extends State<HomeScreen> {
     }),
   ]);
 
+  Widget _awardsPage() => ListView(padding: const EdgeInsets.all(20), children: [
+    const SectionHeading('My recognition', 'Your milestones and achievements'),
+    const SizedBox(height: 14),
+    if (loadingData) const Center(child: CircularProgressIndicator()),
+    if (!loadingData && awards.isEmpty) const Text('No awards yet. Keep building healthy habits!', style: TextStyle(color: Color(0xFFB3C0B7))),
+    ...awards.map((award) => Container(margin: const EdgeInsets.only(bottom: 9), padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: const Color(0xFF1B2922), borderRadius: BorderRadius.circular(15)), child: Row(children: [
+      const Icon(Icons.workspace_premium_rounded, color: Color(0xFFFFC66D), size: 28),
+      const SizedBox(width: 12),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(award['reason']?.toString() ?? 'Achievement', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)), const SizedBox(height: 4), Text(award['period_key']?.toString() ?? '', style: const TextStyle(color: Color(0xFFB3C0B7), fontSize: 10))])),
+      Text('+${award['points']} pts', style: const TextStyle(color: Color(0xFFFFC66D), fontSize: 12, fontWeight: FontWeight.w800)),
+    ]))),
+  ]);
 }
 
 class BrandMark extends StatelessWidget {
