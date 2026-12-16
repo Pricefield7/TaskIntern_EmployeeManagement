@@ -34,12 +34,4 @@
 .employee-modal-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:7px}
 @media(max-width:520px){.employee-modal{padding:20px}.employee-modal-grid{grid-template-columns:1fr}}
 
-.employee-modal textarea{min-height:84px;resize:vertical;border:1px solid #e1e9e2;border-radius:9px;padding:10px 11px;background:#fff;color:#28372d;font:inherit;font-weight:400;outline:none}
-.employee-modal textarea:focus{border-color:#5e9c76;box-shadow:0 0 0 3px #dff0e4}
-.request-avatar{width:34px;height:34px;border-radius:10px;background:#edf4ef;color:#47745a;display:grid;place-items:center;font-size:11px;font-weight:700;flex:none}
-.status.danger{background:#fff0ed;color:#b45140}
-.empty-state{min-height:180px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#819087}
-.empty-state strong{color:#33463a;font-size:13px}
-.empty-state span{font-size:11px}
-.empty-state svg{color:#76a187}
-.empty-hint{padding:20px;color:#8b9890;font-size:12px}
+.section-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}

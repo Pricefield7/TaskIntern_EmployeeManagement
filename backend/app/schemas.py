@@ -169,7 +169,7 @@ class AwardRuleCreate(BaseModel):
     threshold: Decimal = Field(gt=0)
     evaluation_period: Literal["daily", "weekly", "monthly", "quarterly"]
     points: int = Field(ge=1, le=100000)
-    is_automatic: bool = True
+    is_automatic: bool = False
 
 
 class AwardIssueCreate(BaseModel):
@@ -186,6 +186,7 @@ class EmployeeCreate(BaseModel):
     role: Literal["employee", "manager", "hr"] = "employee"
     department: str | None = Field(default=None, max_length=100)
     designation: str | None = Field(default=None, max_length=120)
+    manager_id: int | None = None
 
 
 class EmployeeResponse(BaseModel):
@@ -195,6 +196,7 @@ class EmployeeResponse(BaseModel):
     role: str
     department: str | None
     designation: str | None
+    manager_id: int | None
     is_active: bool
     created_at: datetime
     model_config = ConfigDict(from_attributes=True)
@@ -218,3 +220,36 @@ class AttendanceTeamResponse(BaseModel):
     check_out_at: datetime | None
     working_minutes: int | None
     status: str
+
+
+class AwardTierResponse(BaseModel):
+    id: int
+    code: str
+    name: str
+    points_required: int
+    is_active: bool
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AwardRuleResponse(BaseModel):
+    id: int
+    name: str
+    metric: str
+    threshold: Decimal
+    evaluation_period: str
+    points: int
+    is_automatic: bool
+    is_active: bool
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AwardIssuanceResponse(BaseModel):
+    id: int
+    employee_id: int
+    rule_id: int | None
+    tier_id: int | None
+    period_key: str
+    points: int
+    reason: str
+    created_at: datetime
+    model_config = ConfigDict(from_attributes=True)
